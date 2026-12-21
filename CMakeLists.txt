@@ -76,7 +76,8 @@ if(APPLE)
     TARGET AgIsoWolfenstein
     POST_BUILD
     COMMAND install_name_tool -change @rpath/${PCBUSB} @rpath/libPCBUSB.dylib
-            $<TARGET_FILE:AgIsoWolfenstein>)
+            $<TARGET_FILE:AgIsoWolfenstein>
+    COMMAND codesign --force --sign - $<TARGET_FILE:AgIsoWolfenstein>)
 elseif(UNIX)
   # So that the program runs on older distributions too
   target_link_options(AgIsoWolfenstein PRIVATE -static-libstdc++ -static-libgcc)
