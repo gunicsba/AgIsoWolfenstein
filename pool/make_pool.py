@@ -14,14 +14,13 @@ NULL = 0xFFFF
 MASK, VIEW_W, VIEW_H, KEY = 480, 480, 320, 60
 CX, CY = VIEW_W / 2, VIEW_H / 2
 
-WORKING_SET, DATA_MASK, KEY_MASK, KEY_MASK_12, SCENE = 0, 100, 200, 220, 300
+WORKING_SET, DATA_MASK, KEY_MASK, KEY_MASK_ROWS, SCENE = 0, 100, 200, 220, 300
 VAR_HEALTH, VAR_AMMO, VAR_ENEMIES, VAR_MINUTES, VAR_SECONDS, DATE = 400, 401, 402, 403, 404, 405
 KEYS = [("KEY_FORWARD", "Fwd"), ("KEY_BACK", "Back"), ("KEY_LEFT", "Left"), ("KEY_RIGHT", "Right"),
-        ("KEY_FIRE", "FIRE"), ("KEY_NEW_GAME", "New"), ("KEY_THEME", "Mode"), ("KEY_FIRE_2", "FIRE"),
-        ("KEY_FIRE_3", "FIRE"), ("KEY_FIRE_4", "FIRE"), (None, ""), (None, "")]
-# A VT with two columns fills the right one first, so this is Left Right / Fwd Back / FIRE FIRE / FIRE FIRE / - / Mode New
-KEY_ORDER_12 = ["KEY_RIGHT", "KEY_BACK", "KEY_FIRE", "KEY_FIRE_2", None, "KEY_NEW_GAME",
-                "KEY_LEFT", "KEY_FORWARD", "KEY_FIRE_3", "KEY_FIRE_4", None, "KEY_THEME"]
+        ("KEY_FIRE", "FIRE"), ("KEY_NEW_GAME", "New"), ("KEY_THEME", "Mode"), ("KEY_FIRE_2", "FIRE")] + [(None, "")] * 8
+# The rows on a VT with two columns of soft keys. Blank rows go above the last one.
+KEY_ROWS = [("KEY_LEFT", "KEY_RIGHT"), ("KEY_FORWARD", "KEY_BACK"), ("KEY_FIRE", "KEY_FIRE_2"), ("KEY_THEME", "KEY_NEW_GAME")]
+MOST_KEY_ROWS = 8
 AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2)]
 # Execute Macro has one byte for the ID
 MACRO_INIT, MACRO_FIRE, MACRO_THROW, MACRO_PICK_UP, MACRO_THROW_WRENCH, MACRO_HIT, MACRO_HIT_OFF = 1, 2, 3, 4, 5, 10, 14
@@ -482,9 +481,14 @@ def add_keys(pool):
             keys[name] = object_id
         else:
             blanks.append(object_id)
-    order_6 = list(keys.values())[:7]
-    order_12 = [keys[name] if name else blanks.pop() for name in KEY_ORDER_12]
-    for object_id, order in ((KEY_MASK, order_6), (KEY_MASK_12, order_12)):
+    masks = {KEY_MASK: list(keys.values())[:7]}
+    for rows in range(len(KEY_ROWS), MOST_KEY_ROWS + 1):
+        blank_rows = [blanks[2 * i:2 * i + 2] for i in range(rows - len(KEY_ROWS))]
+        grid = [[keys[name] for name in row] for row in KEY_ROWS]
+        grid = grid[:-1] + blank_rows + grid[-1:]
+        # The VT fills the right column first, from the top
+        masks[KEY_MASK_ROWS + rows] = [right for _, right in grid] + [left for left, _ in grid]
+    for object_id, order in masks.items():
         pool.add(object_id, 4, struct.pack(f"<BBB{len(order)}H", 7, len(order), 0, *order))
 
 
@@ -525,7 +529,7 @@ def add_hud(pool):
            pool.text(326, 334, 140, 16, "ENEMIES", label), pool.number(326, 362, 64, 32, VAR_ENEMIES, digits),
            pool.linear_bar(326, 404, 140, 20, VAR_ENEMIES, START_ENEMIES, cube(1, 4, 0), True),
            pool.rectangle(0, 434, 480, 46, cube(0, 0, 1)), (DATE, 12, 450)] + play_time(pool, 306, 446)
-    pool.add(DATA_MASK, 1, struct.pack("<BHBB", 0, KEY_MASK_12, len(hud), 0) + children_bytes(hud))
+    pool.add(DATA_MASK, 1, struct.pack("<BHBB", 0, KEY_MASK_ROWS + 6, len(hud), 0) + children_bytes(hud))
 
 
 def key_designator(pool, label):
@@ -561,7 +565,7 @@ def build(shown, theme):
 
 
 def write_header(phases):
-    ids = {"DATA_MASK": DATA_MASK, "KEY_MASK": KEY_MASK, "KEY_MASK_12": KEY_MASK_12,
+    ids = {"DATA_MASK": DATA_MASK, "KEY_MASK": KEY_MASK, "KEY_MASK_ROWS": KEY_MASK_ROWS,
            "VAR_HEALTH": VAR_HEALTH, "VAR_AMMO": VAR_AMMO, "VAR_ENEMIES": VAR_ENEMIES,
            "VAR_MINUTES": VAR_MINUTES, "VAR_SECONDS": VAR_SECONDS, "DATE": DATE,
            "MACRO_INIT": MACRO_INIT, "MACRO_FIRE": MACRO_FIRE, "MACRO_THROW": MACRO_THROW, "MACRO_THROW_WRENCH": MACRO_THROW_WRENCH,
@@ -579,6 +583,7 @@ def write_header(phases):
     lines += ["}", "", f"constexpr int VIEW_WIDTH = {VIEW_W};", f"constexpr int POINTERS_PER_FRAME = {POINTERS};",
               f"constexpr int FIRST_PHASE[] = {{ {', '.join(str(PHASES.index((step, 0, i * DIRECTION_DEGREES))) for i, step in enumerate(STEPS))} }};",
               f"constexpr int STEP_VIEWS[] = {{ {', '.join(str(sum(p[0] == step and p[1] > 0 for p in PHASES)) for step in STEPS)} }};",
+              f"constexpr int LEAST_KEY_ROWS = {len(KEY_ROWS)};", f"constexpr int MOST_KEY_ROWS = {MOST_KEY_ROWS};",
               f"constexpr int START_ENEMIES = {START_ENEMIES};", f"constexpr int MAX_AMMO = {MAX_AMMO};",
               f"constexpr int NUMBER_OF_PICTURES = {len(pictures())};",
               f"constexpr int START_AMMO = {START_AMMO};", f"constexpr int DATA_MASK_SIZE = {MASK};",

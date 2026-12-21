@@ -8,7 +8,7 @@ namespace ids
 {
 	constexpr std::uint16_t DATA_MASK = 100;
 	constexpr std::uint16_t KEY_MASK = 200;
-	constexpr std::uint16_t KEY_MASK_12 = 220;
+	constexpr std::uint16_t KEY_MASK_ROWS = 220;
 	constexpr std::uint16_t VAR_HEALTH = 400;
 	constexpr std::uint16_t VAR_AMMO = 401;
 	constexpr std::uint16_t VAR_ENEMIES = 402;
@@ -43,8 +43,6 @@ namespace ids
 	constexpr std::uint16_t KEY_NEW_GAME = 206;
 	constexpr std::uint16_t KEY_THEME = 207;
 	constexpr std::uint16_t KEY_FIRE_2 = 208;
-	constexpr std::uint16_t KEY_FIRE_3 = 209;
-	constexpr std::uint16_t KEY_FIRE_4 = 210;
 	constexpr std::uint16_t AUX_MOVE = 600;
 	constexpr std::uint16_t AUX_TURN = 601;
 	constexpr std::uint16_t AUX_FIRE = 602;
@@ -54,6 +52,8 @@ constexpr int VIEW_WIDTH = 480;
 constexpr int POINTERS_PER_FRAME = 40;
 constexpr int FIRST_PHASE[] = { 0, 4, 9 };
 constexpr int STEP_VIEWS[] = { 2, 3, 3 };
+constexpr int LEAST_KEY_ROWS = 4;
+constexpr int MOST_KEY_ROWS = 8;
 constexpr int START_ENEMIES = 9;
 constexpr int MAX_AMMO = 99;
 constexpr int NUMBER_OF_PICTURES = 3;

@@ -38,8 +38,6 @@ void VTGameClient::on_key(const VirtualTerminalClient::VTKeyEvent &event)
 			break;
 		case ids::KEY_FIRE:
 		case ids::KEY_FIRE_2:
-		case ids::KEY_FIRE_3:
-		case ids::KEY_FIRE_4:
 			queue_action(Game::Action::Fire);
 			break;
 		case ids::KEY_THEME:
@@ -162,10 +160,11 @@ void VTGameClient::update(std::uint32_t elapsed_ms)
 
 void VTGameClient::start()
 {
-	constexpr std::uint8_t KEYS_IN_TWO_COLUMNS = 12;
-	const bool hasTwoColumns = vt->get_number_physical_softkeys() >= KEYS_IN_TWO_COLUMNS;
+	// The VT only tells the number of its keys, an even number is taken as two columns
+	const int keys = vt->get_number_physical_softkeys();
+	const bool hasTwoColumns = (0 == (keys % 2)) && (keys >= 2 * LEAST_KEY_ROWS) && (keys <= 2 * MOST_KEY_ROWS);
 
-	vt->send_change_softkey_mask(VirtualTerminalClient::MaskType::DataMask, ids::DATA_MASK, hasTwoColumns ? ids::KEY_MASK_12 : ids::KEY_MASK);
+	vt->send_change_softkey_mask(VirtualTerminalClient::MaskType::DataMask, ids::DATA_MASK, static_cast<std::uint16_t>(hasTwoColumns ? (ids::KEY_MASK_ROWS + keys / 2) : ids::KEY_MASK));
 	vt->send_execute_macro(ids::MACRO_INIT);
 	send_theme();
 	renderer.reset();
