@@ -35,7 +35,7 @@ public:
 	bool get_is_idle() const;
 
 private:
-	static constexpr std::uint32_t MIN_FRAME_TIME_MS = 80;
+	static constexpr std::uint32_t MIN_FRAME_TIME_MS = 60;
 	static constexpr std::uint32_t RESPONSE_TIMEOUT_MS = 2000;
 
 	static void process_vt_message(const isobus::CANMessage &message, void *parent);

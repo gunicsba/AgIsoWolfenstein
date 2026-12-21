@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
+#include <string>
+#include <vector>
 
 static int failures = 0;
 
@@ -36,12 +38,14 @@ static void test_rules()
 	game.act(Game::Action::Forward);
 	game.act(Game::Action::Forward);
 	check(1 == game.get_y(), "a wall stops the player");
-	check(3 == game.tick(1500), "the shot comes from the left");
+	check(3 == game.tick(2000), "the shot comes from the left");
 
-	game.act(Game::Action::TurnLeft);
-	game.act(Game::Action::TurnLeft);
+	for (int i = 0; i < 3; i++)
+	{
+		game.act(Game::Action::TurnLeft);
+	}
 	check(is_drawn(game, SlotKind::Enemy, 2), "the enemy is seen two cells ahead");
-	check(0 == game.tick(1500), "the shot comes from ahead");
+	check(0 == game.tick(2000), "the shot comes from ahead");
 	check(84 == game.get_health(), "both shots hurt");
 
 	check(game.act(Game::Action::Fire), "a shot is fired");
@@ -61,29 +65,85 @@ static void test_rules()
 	game.act(Game::Action::Forward);
 	for (int i = 0; i < 13; i++)
 	{
-		game.tick(1500);
+		game.tick(2000);
 	}
 	check(Game::State::Lost == game.get_state(), "the player can lose");
-	check(-1 == game.tick(1500), "nobody shoots after the game");
+	check(-1 == game.tick(2000), "nobody shoots after the game");
 }
 
-static void test_diagonals()
+static void test_slanted_directions()
 {
-	Game game({ "#####", "#..E#", "#...#", "#P..#", "#####" });
+	Game game({ "######", "#..E.#", "#....#", "#....#", "#P...#", "######" });
 	game.act(Game::Action::TurnRight);
-	check(1 == game.get_direction(), "one press turns 45 degrees");
-	check(0 == game.tick(1500), "enemies shoot diagonally");
+	check(1 == game.get_direction(), "one press turns 30 degrees");
+	game.act(Game::Action::Fire);
+	game.act(Game::Action::Fire);
+	check(Game::State::Won == game.get_state(), "a shot hits an enemy that is a little off");
+
+	Game knight({ "######", "#....#", "#....#", "#....#", "#PE..#", "######" });
+	knight.act(Game::Action::TurnRight);
+	knight.act(Game::Action::Forward);
+	check((2 == knight.get_x()) && (2 == knight.get_y()) && (Game::Step::Full == knight.get_last_step()), "a slanted step goes like a knight");
+	knight.act(Game::Action::Back);
+	check((1 == knight.get_x()) && (4 == knight.get_y()), "and back the same way");
+	check(1 == knight.tick(2000), "the shot comes from the right");
+
+	Game corridor({ "###", "#.#", "#.#", "#P#", "#E#", "###" });
+	corridor.act(Game::Action::TurnRight);
+	corridor.act(Game::Action::Forward);
+	check((2 == corridor.get_y()) && (Game::Step::Short == corridor.get_last_step()), "a wall shortens a slanted step");
+
+	Game hidden({ "####", "##E#", "#P##", "####" });
+	hidden.act(Game::Action::TurnRight);
+	hidden.act(Game::Action::Fire);
+	hidden.act(Game::Action::Fire);
+	hidden.act(Game::Action::TurnRight);
+	hidden.act(Game::Action::Fire);
+	hidden.act(Game::Action::Fire);
+	check((Game::State::Playing == hidden.get_state()) && (-1 == hidden.tick(2000)), "nobody shoots between two corners");
+}
+
+/// In every place where the player sees an enemy, one of the directions has to hit it
+static void test_every_enemy_can_be_hit()
+{
+	for (int cell = 0; cell < 9 * 9; cell++)
+	{
+		std::vector<std::string> map(11, std::string(11, '.'));
+		map[5][5] = 'P';
+		if (40 == cell)
+		{
+			continue;
+		}
+		map[1 + cell / 9][1 + cell % 9] = 'E';
+		bool isHit = false;
+		for (int direction = 0; direction < 12; direction++)
+		{
+			Game game(map);
+			game.place_player(5, 5, direction);
+			game.act(Game::Action::Fire);
+			game.act(Game::Action::Fire);
+			isHit = isHit || (Game::State::Won == game.get_state());
+		}
+		check(isHit, "an enemy can't be hit from any direction");
+	}
+}
+
+static void test_supplies()
+{
+	Game game({ "######", "#PDFE#", "######" });
+	for (int i = 0; i < 3; i++)
+	{
+		game.act(Game::Action::TurnRight);
+	}
+	game.act(Game::Action::Forward);
+	check(!game.take_pickup_event(), "a drink stays if the health is full");
+	game.tick(2000);
+	game.act(Game::Action::Back);
+	game.act(Game::Action::Forward);
+	check(game.take_pickup_event() && (100 == game.get_health()), "a drink heals");
 	game.act(Game::Action::Fire);
 	game.act(Game::Action::Forward);
-	check((2 == game.get_x()) && (2 == game.get_y()), "forward walks diagonally");
-	game.act(Game::Action::Fire);
-	check(Game::State::Won == game.get_state(), "the player shoots diagonally");
-
-	Game corner({ "####", "##E#", "#P##", "####" });
-	corner.act(Game::Action::TurnRight);
-	check(-1 == corner.tick(1500), "nobody shoots between two corners");
-	corner.act(Game::Action::Fire);
-	check(Game::State::Playing == corner.get_state(), "nor does the player");
+	check(game.take_pickup_event() && (START_AMMO - 1 + 15 == game.get_ammo()), "food refills the ammunition");
 }
 
 /// Every view has to fit in the pointers of a frame
@@ -97,7 +157,7 @@ static void test_view_sizes()
 	{
 		for (int x = 0; x < 24; x++)
 		{
-			for (int i = 0; !game.is_wall(x, y) && (i < 8 * 4); i++)
+			for (int i = 0; !game.is_wall(x, y) && (i < 12 * 4); i++)
 			{
 				game.place_player(x, y, i / 4);
 				const auto size = game.get_view(static_cast<Game::Phase>(i % 4)).size();
@@ -126,7 +186,9 @@ int main(int argc, char **argv)
 		return 0;
 	}
 	test_rules();
-	test_diagonals();
+	test_slanted_directions();
+	test_every_enemy_can_be_hit();
+	test_supplies();
 	test_view_sizes();
 	std::cout << (0 == failures ? "All tests passed" : "Tests failed") << std::endl;
 	return failures;

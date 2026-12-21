@@ -31,19 +31,21 @@ private:
 	static constexpr std::uint16_t AXIS_LOW = 16000; ///< About 25 % of 0xFAFF
 	static constexpr std::uint16_t AXIS_HIGH = 48000; ///< About 75 % of 0xFAFF
 	static constexpr std::uint32_t MOVE_REPEAT_MS = 250;
-	static constexpr std::uint32_t TURN_REPEAT_MS = 350;
+	static constexpr std::uint32_t TURN_REPEAT_MS = 300;
 	static constexpr std::uint32_t FLASH_TIME_MS = 120;
 	static constexpr std::uint32_t SNOWBALL_TIME_MS = 80; ///< For each of its three pictures
 	static constexpr int SNOWBALL_PICTURES = 3;
 	static constexpr const char *THEME_FILE = "theme.txt";
 	static constexpr std::uint32_t HIT_TIME_MS = 350;
-	static constexpr std::size_t MAX_WAITING_MOVES = 2;
+	static constexpr std::uint32_t MOVE_WAIT_TIME_MS = 200; ///< A press during a move is forgotten after this
 
 	void on_key(const isobus::VirtualTerminalClient::VTKeyEvent &event);
 	void on_auxiliary_input(const isobus::VirtualTerminalClient::AuxiliaryFunctionEvent &event);
 	void queue_action(Game::Action action);
 	void update_axis(Axis &axis, std::uint32_t elapsed_ms, std::uint32_t repeat_ms, Game::Action positive, Game::Action negative);
 	void start();
+	static bool is_move(Game::Action action);
+	void forget_old_move(std::uint32_t elapsed_ms);
 	bool take_action(Game::Action &action);
 	void run_actions();
 	void run_move(Game::Action action);
@@ -61,7 +63,8 @@ private:
 	SceneRenderer renderer;
 	Game game;
 	std::mutex actionMutex;
-	std::deque<Game::Action> actions;
+	std::deque<Game::Action> actions; ///< At most one of them is a move
+	std::uint32_t moveWaitTime_ms = 0;
 	Axis moveAxis;
 	Axis turnAxis;
 	std::atomic_bool fireHeld{ false };

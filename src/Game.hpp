@@ -36,6 +36,13 @@ public:
 		TurningRight ///< Halfway to the next direction
 	};
 
+	enum class Step
+	{
+		None,
+		Full,
+		Short ///< To the next cell, when a wall is in the way of a slanted step
+	};
+
 	enum class State
 	{
 		Playing,
@@ -44,7 +51,7 @@ public:
 	};
 
 	Game();
-	/// @param[in] map '#' wall, 'E' enemy, 'P' player start
+	/// @param[in] map '#' wall, 'E' enemy, 'P' player start, 'F' food, 'D' drink
 	explicit Game(const std::vector<std::string> &map);
 
 	/// @returns true if a shot was fired
@@ -57,11 +64,17 @@ public:
 	/// @brief The drawings that make up the view, nearest first
 	std::vector<std::uint16_t> get_view(Phase phase) const;
 
-	/// @param[in] newDirection In steps of 45 degrees, 0 = north, 2 = east
+	/// @param[in] newDirection In steps of 30 degrees, 0 = north, 3 = east
 	void place_player(int x, int y, int newDirection);
 
 	void set_theme(Theme newTheme);
 	Theme get_theme() const;
+
+	/// @returns true if something was picked up since the last call
+	bool take_pickup_event();
+
+	/// @brief How the last action moved the player
+	Step get_last_step() const;
 
 	bool is_wall(int x, int y) const;
 	State get_state() const;
@@ -81,25 +94,48 @@ private:
 		std::uint32_t aimTime_ms;
 	};
 
-	static constexpr int DIRECTIONS = 8;
+	/// @brief Food refills the ammunition, a drink the health
+	struct Item
+	{
+		int x;
+		int y;
+		bool isFood;
+		bool isTaken;
+	};
+
+	static constexpr int DIRECTIONS = 12;
+	static constexpr int DIRECTIONS_PER_QUARTER = 3;
 	static constexpr int START_HEALTH = 100;
 	static constexpr int ENEMY_HEALTH = 2;
 	static constexpr int ENEMY_DAMAGE = 8;
-	static constexpr int ENEMY_RANGE = 4;
-	static constexpr std::uint32_t ENEMY_AIM_TIME_MS = 1500;
+	static constexpr int DRINK_HEALTH = 30;
+	static constexpr int FOOD_AMMO = 15;
+	static constexpr int MAX_AMMO = 99;
+	static constexpr double ENEMY_RANGE = 4.5;
+	static constexpr double PLAYER_RANGE = 7.0;
+	static constexpr double AIM_TOLERANCE_DEGREES = 16.0; ///< More than half a turn, so that every enemy can be aimed at
+	static constexpr double AIM_TOLERANCE_CELLS = 0.5; ///< For enemies that are close
+	static constexpr std::uint32_t ENEMY_AIM_TIME_MS = 2000;
 
 	void restart();
-	void move(int steps);
+	void move(int sign);
+	bool enter(int x, int y) const;
+	void pick_up();
 	void fire();
 	int get_picture(int x, int y, int side) const;
-	/// @brief Checks if a shot or a look gets from a cell to the next, on a diagonal between the two cells beside
-	bool is_open(int x, int y, int heading) const;
-	/// @returns The direction from the player to the enemy, or -1 if it can't shoot at the player
-	int get_shooting_direction(const Enemy &enemy) const;
+	/// @brief Checks if no wall is between the player and a cell
+	bool can_see(int x, int y) const;
+	/// @returns Degrees to the right of where the player looks, from -180 to 180
+	double get_bearing(int x, int y) const;
+	double get_distance(int x, int y) const;
 	const Enemy *find_enemy(int x, int y) const;
+	bool is_drawn(SlotKind kind, int x, int y) const;
 
 	std::vector<std::string> map;
 	std::vector<Enemy> enemies;
+	std::vector<Item> items;
+	Step lastStep = Step::None;
+	bool hasPickedUp = false;
 	Theme theme = Theme::Scarecrows;
 	int playerX = 1;
 	int playerY = 1;

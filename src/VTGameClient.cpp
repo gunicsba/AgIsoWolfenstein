@@ -75,12 +75,29 @@ void VTGameClient::on_auxiliary_input(const VirtualTerminalClient::AuxiliaryFunc
 void VTGameClient::queue_action(Game::Action action)
 {
 	const std::lock_guard<std::mutex> lock(actionMutex);
-	const bool isMove = (Game::Action::Fire != action) && (Game::Action::NewGame != action);
 
-	// Moves take time to show, so they are dropped rather than piled up
-	if (!isMove || (actions.size() < MAX_WAITING_MOVES))
+	// Only the last move waits, so that the player stops soon after the last press
+	if (is_move(action))
 	{
-		actions.push_back(action);
+		actions.erase(std::remove_if(actions.begin(), actions.end(), is_move), actions.end());
+		moveWaitTime_ms = 0;
+	}
+	actions.push_back(action);
+}
+
+bool VTGameClient::is_move(Game::Action action)
+{
+	return (Game::Action::Fire != action) && (Game::Action::NewGame != action);
+}
+
+void VTGameClient::forget_old_move(std::uint32_t elapsed_ms)
+{
+	const std::lock_guard<std::mutex> lock(actionMutex);
+
+	moveWaitTime_ms += elapsed_ms;
+	if (moveWaitTime_ms > MOVE_WAIT_TIME_MS)
+	{
+		actions.erase(std::remove_if(actions.begin(), actions.end(), is_move), actions.end());
 	}
 }
 
@@ -123,6 +140,11 @@ void VTGameClient::update(std::uint32_t elapsed_ms)
 		change_theme();
 	}
 	run_actions();
+	forget_old_move(elapsed_ms);
+	if (game.take_pickup_event())
+	{
+		vt->send_execute_macro(ids::MACRO_PICK_UP);
+	}
 
 	const int hitSide = game.tick(elapsed_ms);
 	if (hitSide >= 0)
@@ -216,7 +238,7 @@ bool VTGameClient::take_action(Game::Action &action)
 	// Shooting doesn't wait for a move to finish
 	for (auto it = actions.begin(); it != actions.end(); it++)
 	{
-		if (canMove || (Game::Action::Fire == *it) || (Game::Action::NewGame == *it))
+		if (canMove || !is_move(*it))
 		{
 			action = *it;
 			actions.erase(it);
@@ -251,16 +273,17 @@ void VTGameClient::run_move(Game::Action action)
 	const Game before = game;
 	game.act(action);
 
-	const bool hasStepped = (before.get_x() != game.get_x()) || (before.get_y() != game.get_y());
+	const bool hasStepped = Game::Step::None != game.get_last_step();
+	const bool isFullStep = Game::Step::Full == game.get_last_step();
 	const bool hasTurned = before.get_direction() != game.get_direction();
 
 	// Going back or left is going forward or right from the new place, played in reverse
-	if (hasStepped && (Game::Action::Forward == action))
+	if (isFullStep && (Game::Action::Forward == action))
 	{
 		renderer.show(before.get_view(Game::Phase::OneThirdAhead));
 		renderer.show(before.get_view(Game::Phase::TwoThirdsAhead));
 	}
-	else if (hasStepped && (Game::Action::Back == action))
+	else if (isFullStep && (Game::Action::Back == action))
 	{
 		renderer.show(game.get_view(Game::Phase::TwoThirdsAhead));
 		renderer.show(game.get_view(Game::Phase::OneThirdAhead));

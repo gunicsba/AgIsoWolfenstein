@@ -3,33 +3,33 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdlib>
+#include <cmath>
 
-static constexpr std::array<int, 8> STEP_X = { 0, 1, 1, 1, 0, -1, -1, -1 };
-static constexpr std::array<int, 8> STEP_Y = { -1, -1, 0, 1, 1, 1, 0, -1 };
+static constexpr std::array<int, 4> STEP_X = { 0, 1, 0, -1 };
+static constexpr std::array<int, 4> STEP_Y = { -1, 0, 1, 0 };
 
 static const std::vector<std::string> DEFAULT_MAP = {
 	"########################",
-	"#......##......#.......#",
+	"#D.....##.....F#......D#",
 	"#......##......#.......#",
 	"#..E.......E.......E...#",
 	"#..............#.......#",
-	"#......##......#.......#",
+	"#.....F##......#.......#",
 	"####..#####..#####..####",
 	"####..#####..#####..####",
-	"#......................#",
-	"#......................#",
+	"#...........D..........#",
+	"#.....................F#",
 	"#..##......##......##..#",
 	"#..##..E...##...E..##..#",
 	"#......................#",
-	"#......................#",
+	"#.........F............#",
 	"####..#####..#####..####",
-	"#......#........#......#",
-	"#......#........#......#",
+	"#......#........#...F..#",
+	"#F.....#........#......#",
 	"#..E.......##.......E..#",
-	"#..........##..........#",
+	"#..........##.........D#",
 	"#......#........#......#",
-	"#......#...E....#......#",
+	"#......#D..E....#......#",
 	"####..####....####..####",
 	"#P.....................#",
 	"#..................E...#",
@@ -50,6 +50,7 @@ Game::Game(const std::vector<std::string> &map) :
 void Game::restart()
 {
 	enemies.clear();
+	items.clear();
 	health = START_HEALTH;
 	ammo = START_AMMO;
 	direction = 0;
@@ -60,6 +61,10 @@ void Game::restart()
 			if ('E' == map[y][x])
 			{
 				enemies.push_back({ x, y, ENEMY_HEALTH, 0 });
+			}
+			else if (('F' == map[y][x]) || ('D' == map[y][x]))
+			{
+				items.push_back({ x, y, 'F' == map[y][x], false });
 			}
 			else if ('P' == map[y][x])
 			{
@@ -73,6 +78,7 @@ void Game::restart()
 bool Game::act(Action action)
 {
 	bool fired = false;
+	lastStep = Step::None;
 
 	if (Action::NewGame == action)
 	{
@@ -108,35 +114,95 @@ bool Game::act(Action action)
 	return fired;
 }
 
-void Game::move(int steps)
+void Game::move(int sign)
 {
-	const int x = playerX + steps * STEP_X[direction];
-	const int y = playerY + steps * STEP_Y[direction];
-	const Enemy *enemy = find_enemy(x, y);
+	// The cells on the way in each of the three directions, to the right and ahead. The last one is where the step ends.
+	static const std::vector<std::array<int, 2>> PATHS[DIRECTIONS_PER_QUARTER] = {
+		{ { 0, 1 } },
+		{ { 0, 1 }, { 1, 1 }, { 1, 2 } },
+		{ { 1, 0 }, { 1, 1 }, { 2, 1 } },
+	};
+	const int ahead = direction / DIRECTIONS_PER_QUARTER;
+	const int right = (ahead + 1) % 4;
+	const int startX = playerX;
+	const int startY = playerY;
+	const auto &path = PATHS[direction % DIRECTIONS_PER_QUARTER];
+	std::size_t freeCells = 0;
 
-	// The player doesn't fit between two walls that touch at a corner, nor past one corner
-	if (!is_wall(x, y) && !is_wall(playerX, y) && !is_wall(x, playerY) && ((nullptr == enemy) || (enemy->health <= 0)))
+	while ((freeCells < path.size()) &&
+	       enter(startX + sign * (path[freeCells][0] * STEP_X[right] + path[freeCells][1] * STEP_X[ahead]),
+	             startY + sign * (path[freeCells][0] * STEP_Y[right] + path[freeCells][1] * STEP_Y[ahead])))
 	{
-		playerX = x;
-		playerY = y;
+		freeCells++;
 	}
+	if (0 != freeCells)
+	{
+		lastStep = (path.size() == freeCells) ? Step::Full : Step::Short;
+		const std::size_t cellsToGo = (Step::Full == lastStep) ? freeCells : 1;
+		for (std::size_t i = 0; i < cellsToGo; i++)
+		{
+			playerX = startX + sign * (path[i][0] * STEP_X[right] + path[i][1] * STEP_X[ahead]);
+			playerY = startY + sign * (path[i][0] * STEP_Y[right] + path[i][1] * STEP_Y[ahead]);
+			pick_up();
+		}
+	}
+}
+
+bool Game::enter(int x, int y) const
+{
+	const Enemy *enemy = find_enemy(x, y);
+	return !is_wall(x, y) && ((nullptr == enemy) || (enemy->health <= 0));
+}
+
+void Game::pick_up()
+{
+	for (auto &item : items)
+	{
+		int &supply = item.isFood ? ammo : health;
+		const int most = item.isFood ? MAX_AMMO : START_HEALTH;
+
+		if ((item.x == playerX) && (item.y == playerY) && !item.isTaken && (supply < most))
+		{
+			supply = std::min(most, supply + (item.isFood ? FOOD_AMMO : DRINK_HEALTH));
+			item.isTaken = true;
+			hasPickedUp = true;
+		}
+	}
+}
+
+bool Game::take_pickup_event()
+{
+	const bool retVal = hasPickedUp;
+	hasPickedUp = false;
+	return retVal;
+}
+
+Game::Step Game::get_last_step() const
+{
+	return lastStep;
 }
 
 void Game::fire()
 {
+	Enemy *target = nullptr;
+
 	ammo--;
-	for (int x = playerX, y = playerY; is_open(x, y, direction);)
+	for (auto &enemy : enemies)
 	{
-		x += STEP_X[direction];
-		y += STEP_Y[direction];
-		for (auto &enemy : enemies)
+		const double distance = get_distance(enemy.x, enemy.y);
+		const double bearing = std::abs(get_bearing(enemy.x, enemy.y));
+		const double pi = std::acos(-1.0);
+		const bool isAimedAt = (bearing <= AIM_TOLERANCE_DEGREES) || ((bearing < 90.0) && (distance * std::sin(bearing * pi / 180.0) <= AIM_TOLERANCE_CELLS));
+
+		if ((enemy.health > 0) && (distance <= PLAYER_RANGE) && isAimedAt && can_see(enemy.x, enemy.y) &&
+		    ((nullptr == target) || (distance < get_distance(target->x, target->y))))
 		{
-			if ((enemy.x == x) && (enemy.y == y) && (enemy.health > 0))
-			{
-				enemy.health--;
-				return;
-			}
+			target = &enemy;
 		}
+	}
+	if (nullptr != target)
+	{
+		target->health--;
 	}
 }
 
@@ -150,56 +216,53 @@ int Game::tick(std::uint32_t elapsed_ms)
 	}
 	for (auto &enemy : enemies)
 	{
-		const int heading = get_shooting_direction(enemy);
+		const bool canShoot = (enemy.health > 0) && (get_distance(enemy.x, enemy.y) <= ENEMY_RANGE) && can_see(enemy.x, enemy.y);
 
-		enemy.aimTime_ms = (heading >= 0) ? enemy.aimTime_ms + elapsed_ms : 0;
+		enemy.aimTime_ms = canShoot ? enemy.aimTime_ms + elapsed_ms : 0;
 		if (enemy.aimTime_ms >= ENEMY_AIM_TIME_MS)
 		{
-			constexpr std::array<int, DIRECTIONS> SIDES = { 0, 1, 1, 1, 2, 3, 3, 3 };
-
 			enemy.aimTime_ms = 0;
 			health = std::max(0, health - ENEMY_DAMAGE);
-			hitSide = SIDES[(heading - direction + DIRECTIONS) % DIRECTIONS];
+			hitSide = (static_cast<int>(std::floor((get_bearing(enemy.x, enemy.y) + 45.0) / 90.0)) + 4) % 4;
 		}
 	}
 	return hitSide;
 }
 
-bool Game::is_open(int x, int y, int heading) const
+bool Game::can_see(int x, int y) const
 {
-	const int nextX = x + STEP_X[heading];
-	const int nextY = y + STEP_Y[heading];
+	const int samples = static_cast<int>(get_distance(x, y) * 10.0);
 
-	return !is_wall(nextX, nextY) && (!is_wall(x, nextY) || !is_wall(nextX, y));
-}
-
-int Game::get_shooting_direction(const Enemy &enemy) const
-{
-	for (int heading = 0; (enemy.health > 0) && (heading < DIRECTIONS); heading++)
+	for (int i = 1; i < samples; i++)
 	{
-		int x = playerX;
-		int y = playerY;
-		for (int i = 0; (i < ENEMY_RANGE) && is_open(x, y, heading); i++)
+		const double part = static_cast<double>(i) / samples;
+		if (is_wall(static_cast<int>(std::floor(playerX + part * (x - playerX) + 0.5)), static_cast<int>(std::floor(playerY + part * (y - playerY) + 0.5))))
 		{
-			x += STEP_X[heading];
-			y += STEP_Y[heading];
-			if ((x == enemy.x) && (y == enemy.y))
-			{
-				return heading;
-			}
+			return false;
 		}
 	}
-	return -1;
+	return true;
+}
+
+double Game::get_bearing(int x, int y) const
+{
+	const double degrees = std::atan2(x - playerX, playerY - y) * 180.0 / std::acos(-1.0) - direction * 360.0 / DIRECTIONS;
+	return std::remainder(degrees, 360.0);
+}
+
+double Game::get_distance(int x, int y) const
+{
+	return std::hypot(x - playerX, y - playerY);
 }
 
 std::vector<std::uint16_t> Game::get_view(Phase phase) const
 {
 	std::vector<std::uint16_t> view;
 	std::array<bool, VIEW_WIDTH> covered = {};
-	// The diagonal directions are drawn as the straight one to their left, turned by 45 degrees
-	const int ahead = direction - direction % 2;
-	const int right = (ahead + 2) % DIRECTIONS;
-	const int phaseIndex = static_cast<int>(phase) + (direction % 2) * PHASES_PER_DIRECTION;
+	// The slanted directions are drawn as the straight one to their left, turned to the right
+	const int ahead = direction / DIRECTIONS_PER_QUARTER;
+	const int right = (ahead + 1) % 4;
+	const int phaseIndex = static_cast<int>(phase) + (direction % DIRECTIONS_PER_QUARTER) * PHASES_PER_DIRECTION;
 
 	// Every wall reaches higher than the ones behind it, so a covered column hides all that follow
 	for (const auto &slot : SLOTS[phaseIndex])
@@ -208,16 +271,15 @@ std::vector<std::uint16_t> Game::get_view(Phase phase) const
 		const int y = playerY + slot.depth * STEP_Y[ahead] + slot.lateral * STEP_Y[right];
 		const auto first = covered.begin() + slot.left;
 		const auto last = covered.begin() + slot.right;
-		const bool isEnemy = (SlotKind::Enemy == slot.kind) || (SlotKind::DeadEnemy == slot.kind);
+		const bool isWall = (SlotKind::Front == slot.kind) || (SlotKind::Back == slot.kind) || (SlotKind::Side == slot.kind);
 
-		if ((isEnemy == is_wall(x, y)) || (last == std::find(first, last, false)))
+		if ((isWall != is_wall(x, y)) || (last == std::find(first, last, false)))
 		{
 			continue;
 		}
-		if (isEnemy)
+		if (!isWall)
 		{
-			const Enemy *enemy = find_enemy(x, y);
-			if ((nullptr != enemy) && ((enemy->health > 0) == (SlotKind::Enemy == slot.kind)))
+			if (is_drawn(slot.kind, x, y))
 			{
 				view.push_back(static_cast<std::uint16_t>(slot.objectID + static_cast<int>(theme)));
 			}
@@ -226,13 +288,24 @@ std::vector<std::uint16_t> Game::get_view(Phase phase) const
 		{
 			// The side of the wall that is seen, relative to the player
 			const int side = (SlotKind::Front == slot.kind) ? 2 : ((SlotKind::Back == slot.kind) ? 0 : ((slot.lateral > 0) ? 3 : 1));
-			const int picture = slot.hasPictures ? get_picture(x, y, (ahead / 2 + side) % 4) : 0;
+			const int picture = slot.hasPictures ? get_picture(x, y, (ahead + side) % 4) : 0;
 
 			view.push_back(static_cast<std::uint16_t>(slot.objectID + picture));
 			std::fill(first, last, true);
 		}
 	}
 	return view;
+}
+
+bool Game::is_drawn(SlotKind kind, int x, int y) const
+{
+	const Enemy *enemy = find_enemy(x, y);
+
+	if ((SlotKind::Enemy == kind) || (SlotKind::DeadEnemy == kind))
+	{
+		return (nullptr != enemy) && ((enemy->health > 0) == (SlotKind::Enemy == kind));
+	}
+	return std::any_of(items.begin(), items.end(), [&](const Item &item) { return (item.x == x) && (item.y == y) && !item.isTaken && (item.isFood == (SlotKind::Food == kind)); });
 }
 
 int Game::get_picture(int x, int y, int side) const

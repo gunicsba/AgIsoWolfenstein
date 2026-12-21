@@ -8,9 +8,11 @@
 #include "isobus/isobus/can_network_manager.hpp"
 #include "isobus/utility/iop_file_interface.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <csignal>
 #include <iostream>
+#include <string>
 #include <thread>
 
 static std::atomic_bool running{ true };
@@ -18,6 +20,11 @@ static std::atomic_bool running{ true };
 static void signal_handler(int)
 {
 	running = false;
+}
+
+static bool has_argument(int argc, char **argv, const std::string &name)
+{
+	return std::find(argv + 1, argv + argc, name) != (argv + argc);
 }
 
 int main(int argc, char **argv)
@@ -69,7 +76,16 @@ int main(int argc, char **argv)
 	auto partnerVT = isobus::CANNetworkManager::CANNetwork.create_partnered_control_function(0, { isVT });
 
 	auto vt = std::make_shared<isobus::VirtualTerminalClient>(partnerVT, internalECU);
-	vt->set_object_pool(0, pool.data(), static_cast<std::uint32_t>(pool.size()), isobus::IOPFileInterface::hash_object_pool_to_version(pool));
+	const auto version = isobus::IOPFileInterface::hash_object_pool_to_version(pool);
+	if (has_argument(argc, argv, "--vector"))
+	{
+		// The client doesn't upload a pool given like this: https://github.com/Open-Agriculture/AgIsoStack-plus-plus/issues/1093
+		vt->set_object_pool(0, &pool, version);
+	}
+	else
+	{
+		vt->set_object_pool(0, pool.data(), static_cast<std::uint32_t>(pool.size()), version);
+	}
 	vt->set_object_pool_scaling(0, DATA_MASK_SIZE, SOFT_KEY_SIZE);
 	vt->set_auxiliary_functions_enabled(true);
 	VTGameClient gameClient(vt, partnerVT);
