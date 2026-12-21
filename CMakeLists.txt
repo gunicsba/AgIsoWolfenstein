@@ -41,7 +41,7 @@ find_package(Threads REQUIRED)
 add_executable(
   AgIsoWolfenstein
   src/main.cpp src/CanAdapters.cpp src/Game.cpp src/SceneRenderer.cpp
-  src/VTGameClient.cpp src/VectorCanPlugin.cpp)
+  src/VTGameClient.cpp src/VectorCanPlugin.cpp src/ControlWindow.cpp)
 target_include_directories(AgIsoWolfenstein
                            PRIVATE ${can_stack_SOURCE_DIR}/examples/common)
 target_link_libraries(
@@ -50,6 +50,7 @@ target_link_libraries(
 target_compile_definitions(AgIsoWolfenstein
                            PRIVATE GAME_VERSION="${PROJECT_VERSION}")
 if(MSVC)
+  target_sources(AgIsoWolfenstein PRIVATE src/AgIsoWolfenstein.manifest)
   # So that the game starts without the drivers of adapters that aren't there
   target_link_libraries(AgIsoWolfenstein PRIVATE delayimp)
   target_link_options(

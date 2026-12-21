@@ -18,7 +18,11 @@ The ECU keeps the game state and decides which walls are visible. The VT holds a
 
 ## Download
 
-The Windows program is on the [releases page](https://github.com/gunicsba/AgIsoWolfenstein/releases). Unpack the zip and start `AgIsoWolfenstein.exe` from its folder. Pushing a tag like `v0.1.0` makes a new release. Every other push is built too, and the program is attached to its run.
+The Windows program is on the [releases page](https://github.com/gunicsba/AgIsoWolfenstein/releases). Unpack the whole zip, start a VT on the same bus, then start `AgIsoWolfenstein.exe`.
+
+A small window opens. Choose the CAN adapter and its address or number there, and press Start. The game then appears on the VT. The window can also start the game by itself the next time. The choices are kept in `settings.txt`.
+
+ Pushing a tag like `v0.1.0` makes a new release. Every other push is built too, and the program is attached to its run.
 
 ## Build and run
 
@@ -30,6 +34,8 @@ cd build/Release
 ```
 
 To build without downloading the CAN stack, add `-DFETCHCONTENT_SOURCE_DIR_CAN_STACK=<local AgIsoStack-plus-plus>`. It needs the Proemion CANlink driver. The CANsub driver downloads a library too, `-DFETCHCONTENT_SOURCE_DIR_CANSUB=<local copy>` avoids that.
+
+On Windows this opens the window. With any option it runs in the terminal instead, and on Linux and macOS it always does.
 
 It connects to a Proemion hub at `localhost:30006`. Choose another one with `--interface 192.168.1.50:30000`.
 
@@ -74,6 +80,7 @@ AUX-N needs a VT with an assignment screen. The soft keys always work.
 | `pool/make_pool.py` | Generates `pool/wolf.iop` and `src/ObjectIDs.hpp`. Run it after changing the graphics |
 | `src/Game.cpp` | Map, rules and visibility, without ISOBUS |
 | `src/SceneRenderer.cpp` | Prepares each view in a hidden frame and swaps the frames |
+| `src/ControlWindow.cpp` | The window on Windows. It runs the game as a second process |
 | `src/VTGameClient.cpp` | VT input to actions, game state to VT commands |
 | `tests/game_test.cpp` | Tests the rules and that every view fits in a frame |
 | `docs/terv.md` | Design notes (Hungarian) |

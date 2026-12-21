@@ -11,47 +11,63 @@
 #include <windows.h>
 #endif
 
-const CanAdapters::Adapter CanAdapters::ADAPTERS[] = {
+const std::vector<CanAdapters::Adapter> &CanAdapters::get_all()
+{
+	static const std::vector<Adapter> ADAPTERS = {
 #ifdef ISOBUS_PROEMIONCANLINK_AVAILABLE
-	{ "proemion", "Proemion CANlink over TCP, --interface <IP or host>[:<port>]", nullptr },
+		{ "proemion", "Proemion CANlink", "over TCP, --interface <IP or host>[:<port>]", "localhost:30006", nullptr },
 #endif
 #ifdef ISOBUS_WINDOWSPCANBASIC_AVAILABLE
-	{ "peak", "PEAK PCAN-USB, also as pcan, --interface 1 for the first one", "PCANBasic.dll" },
+		{ "peak", "PEAK PCAN-USB", "also as pcan, --interface 1 for the first one", "1", "PCANBasic.dll" },
 #endif
 #ifdef ISOBUS_MACCANPCAN_AVAILABLE
-	{ "peak", "PEAK PCAN-USB, also as pcan, --interface 1 for the first one", nullptr },
+		{ "peak", "PEAK PCAN-USB", "also as pcan, --interface 1 for the first one", "1", nullptr },
 #endif
 #ifdef ISOBUS_SOCKETCAN_AVAILABLE
-	{ "socketcan", "SocketCAN, --interface can0", nullptr },
+		{ "socketcan", "SocketCAN", "--interface can0", "can0", nullptr },
 #endif
 #ifdef ISOBUS_WINDOWSCANDLELIGHT_AVAILABLE
-	{ "candle", "candleLight, also as gs_usb, --interface 0 for the first one", nullptr },
+		{ "candle", "candleLight (gs_usb)", "also as gs_usb, --interface 0 for the first one", "0", nullptr },
 #endif
 #ifdef _WIN32
-	{ "vector", "Vector VN16xx and others, --interface 0 for the first channel", VectorCanPlugin::LIBRARY },
+		{ "vector", "Vector", "VN16xx and others, --interface 0 for the first channel", "0", VectorCanPlugin::LIBRARY },
 #endif
 #ifdef ISOBUS_WINDOWSKVASERCANLIB_AVAILABLE
-	{ "kvaser", "Kvaser, --interface 0 for the first channel", "canlib32.dll" },
+		{ "kvaser", "Kvaser", "--interface 0 for the first channel", "0", "canlib32.dll" },
 #endif
 #ifdef ISOBUS_CANSUB_AVAILABLE
-	{ "cansub", "CSS Electronics CANsub, --interface <host>[@<channel>]", nullptr },
+		{ "cansub", "CSS Electronics CANsub", "--interface <host>[@<channel>]", "", nullptr },
 #endif
 #ifdef ISOBUS_WINDOWSINNOMAKERUSB2CAN_AVAILABLE
-	{ "innomaker", "InnoMaker USB2CAN, --interface 0 for the first one", "InnoMakerUsb2CanLib.dll" },
+		{ "innomaker", "InnoMaker USB2CAN", "--interface 0 for the first one", "0", "InnoMakerUsb2CanLib.dll" },
 #endif
 #ifdef ISOBUS_TOUCAN_AVAILABLE
-	{ "toucan", "Rusoku TouCAN, --interface <serial number>", "canal.dll" },
+		{ "toucan", "Rusoku TouCAN", "--interface <serial number>", "", "canal.dll" },
 #endif
 #ifdef ISOBUS_SYS_TEC_AVAILABLE
-	{ "systec", "SYS TEC USB-CANmodul", "USBCAN64.dll" },
+		{ "systec", "SYS TEC USB-CANmodul", "no --interface", "", "USBCAN64.dll" },
 #endif
-};
+	};
+	return ADAPTERS;
+}
+
+const char *CanAdapters::get_default_interface(const std::string &driver)
+{
+	for (const auto &adapter : get_all())
+	{
+		if (driver == adapter.driver)
+		{
+			return adapter.defaultInterface;
+		}
+	}
+	return "";
+}
 
 void CanAdapters::print()
 {
-	for (const auto &adapter : ADAPTERS)
+	for (const auto &adapter : get_all())
 	{
-		std::cout << "  " << std::left << std::setw(11) << adapter.driver << adapter.description;
+		std::cout << "  " << std::left << std::setw(11) << adapter.driver << adapter.name << ", " << adapter.help;
 		if (is_library_missing(adapter.library))
 		{
 			std::cout << " (" << adapter.library << " is not installed)";
@@ -65,7 +81,7 @@ std::shared_ptr<isobus::CANHardwarePlugin> CanAdapters::create(const std::string
 {
 	const std::string driver = ("pcan" == name) ? "peak" : ("gs_usb" == name) ? "candle" : name;
 
-	for (const auto &adapter : ADAPTERS)
+	for (const auto &adapter : get_all())
 	{
 		if (driver != adapter.driver)
 		{

@@ -1,4 +1,5 @@
 #include "CanAdapters.hpp"
+#include "ControlWindow.hpp"
 #include "ObjectIDs.hpp"
 #include "VTGameClient.hpp"
 
@@ -26,6 +27,7 @@ struct Options
 	std::string driver = "proemion";
 	std::string interfaceName;
 	bool useVector = false;
+	bool stopWithWindow = false; ///< Started by ControlWindow, which isn't for people
 	bool showHelp = false;
 	bool isValid = true;
 };
@@ -42,6 +44,10 @@ static Options parse_arguments(int argc, char **argv)
 		if (("--help" == argument) || ("-h" == argument))
 		{
 			options.showHelp = true;
+		}
+		else if ("--stop-with-window" == argument)
+		{
+			options.stopWithWindow = true;
 		}
 		else if ("--vector" == argument)
 		{
@@ -61,9 +67,9 @@ static Options parse_arguments(int argc, char **argv)
 			options.isValid = false;
 		}
 	}
-	if (options.interfaceName.empty() && ("proemion" == options.driver))
+	if (options.interfaceName.empty())
 	{
-		options.interfaceName = "localhost:30006";
+		options.interfaceName = CanAdapters::get_default_interface(options.driver);
 	}
 	return options;
 }
@@ -71,7 +77,11 @@ static Options parse_arguments(int argc, char **argv)
 static void print_help()
 {
 	std::cout << "AgIsoWolfenstein " GAME_VERSION ", a Wolfenstein-style game on an ISOBUS Virtual Terminal\n\n"
-	             "Usage: AgIsoWolfenstein [options]\n\n"
+	             "Usage: AgIsoWolfenstein [options]\n"
+#ifdef _WIN32
+	             "Without options it opens a window to choose the adapter and to start the game.\n"
+#endif
+	             "\n"
 	             "  -d, --driver <name>       CAN adapter, proemion if not given\n"
 	             "  -i, --interface <which>   Address or number of the adapter, localhost:30006 for proemion if not given\n"
 	             "      --vector              Upload the object pool as a std::vector, to test AgIsoStack++ issue 1093\n"
@@ -81,8 +91,27 @@ static void print_help()
 	std::cout << "\nExample: AgIsoWolfenstein --driver peak --interface 1" << std::endl;
 }
 
+static bool is_running(const Options &options)
+{
+#ifdef _WIN32
+	if (options.stopWithWindow && ControlWindow::is_stop_requested())
+	{
+		return false;
+	}
+#else
+	static_cast<void>(options);
+#endif
+	return running;
+}
+
 int main(int argc, char **argv)
 {
+#ifdef _WIN32
+	if (1 == argc)
+	{
+		return ControlWindow().run();
+	}
+#endif
 	const auto options = parse_arguments(argc, argv);
 	if (options.showHelp || !options.isValid)
 	{
@@ -94,7 +123,7 @@ int main(int argc, char **argv)
 	auto pool = isobus::IOPFileInterface::read_iop_file("wolf.iop");
 	if (pool.empty())
 	{
-		std::cerr << "wolf.iop is missing from the working directory" << std::endl;
+		std::cerr << "wolf.iop is missing from the working directory, unpack it next to the program" << std::endl;
 		return 1;
 	}
 
@@ -142,7 +171,7 @@ int main(int argc, char **argv)
 	vt->initialize(true);
 
 	auto lastUpdate = std::chrono::steady_clock::now();
-	while (running)
+	while (is_running(options))
 	{
 		std::this_thread::sleep_for(std::chrono::milliseconds(20));
 		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - lastUpdate);
