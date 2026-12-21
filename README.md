@@ -50,3 +50,7 @@ To look at a scene without a bus, pass the visible objects to the pool generator
 python pool/make_pool.py --preview scene.iop --show "$(build/Release/game_test 13 12 1)"
 vt-render --pool scene.iop --out scene
 ```
+
+## License
+
+[WTFPL](LICENSE)
