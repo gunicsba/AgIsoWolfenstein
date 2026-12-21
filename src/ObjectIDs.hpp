@@ -16,6 +16,8 @@ namespace ids
 	constexpr std::uint16_t VAR_SECONDS = 404;
 	constexpr std::uint16_t DATE = 405;
 	constexpr std::uint16_t HIT = 510;
+	constexpr std::uint16_t HEALTH_BAR_POINTER = 545;
+	constexpr std::uint16_t HEALTH_BAR = 546;
 	constexpr std::uint16_t GAME_OVER = 501;
 	constexpr std::uint16_t VICTORY = 502;
 	constexpr std::uint16_t FRAME_POINTER = 310;

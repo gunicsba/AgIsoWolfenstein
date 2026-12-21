@@ -4,7 +4,7 @@
 
 A small Wolfenstein-style shooter that runs as an ISOBUS ECU and is drawn by a Virtual Terminal. The enemies are scarecrows to shoot at, a green grump to throw snowballs at, or service technicians in overalls of every colour to throw a big wrench at. The Mode key switches between them, and the choice is kept in `theme.txt`.
 
-There are twelve directions, 30° apart. In the slanted ones you step like a knight in chess, or one cell if a wall is in the way. A shot hits the nearest enemy near the middle of the view. Food and drinks are left for later while you have more than 90 of what they give. The clock starts with your first move and stops when the game ends.
+There are twelve directions, 30° apart. In the slanted ones you step like a knight in chess, or one cell if a wall is in the way. A shot hits the nearest enemy near the middle of the view. Food and drinks are left for later while you have more than 90 of what they give. The health bar is green above 80, red below 30 and yellow in between. The clock starts with your first move and stops when the game ends.
 
 Food refills the ammunition and drinks the health: chocolate and beer, cookies and milk, or a toolbox and coffee.
 

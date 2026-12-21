@@ -180,7 +180,7 @@ void VTGameClient::start()
 	lastView.clear();
 	isNextStepPrepared = false;
 	isGameOverShown = isVictoryShown = false;
-	shownHealth = shownAmmo = shownEnemies = shownMinutes = shownSeconds = -1;
+	shownHealth = shownHealthBar = shownAmmo = shownEnemies = shownMinutes = shownSeconds = -1;
 	shownDate.clear();
 	hitTime_ms = 0;
 	shotPicturesLeft = 0;
@@ -373,6 +373,7 @@ void VTGameClient::draw_changes()
 	show_message(ids::GAME_OVER, Game::State::Lost == game.get_state(), isGameOverShown);
 	show_message(ids::VICTORY, Game::State::Won == game.get_state(), isVictoryShown);
 	send_value(ids::VAR_HEALTH, game.get_health(), shownHealth);
+	send_value(ids::HEALTH_BAR_POINTER, ids::HEALTH_BAR + get_health_colour(game.get_health()), shownHealthBar);
 	send_value(ids::VAR_AMMO, game.get_ammo(), shownAmmo);
 	send_value(ids::VAR_ENEMIES, game.get_enemies_alive(), shownEnemies);
 	send_value(ids::VAR_MINUTES, static_cast<int>(game.get_play_time_ms() / 60000U % 100U), shownMinutes);
@@ -387,6 +388,15 @@ void VTGameClient::show_message(std::uint16_t objectID, bool visible, bool &isSh
 		vt->send_hide_show_object(objectID, visible ? VirtualTerminalClient::HideShowObjectCommand::ShowObject : VirtualTerminalClient::HideShowObjectCommand::HideObject);
 		isShown = visible;
 	}
+}
+
+int VTGameClient::get_health_colour(int health)
+{
+	constexpr int RED = 0;
+	constexpr int YELLOW = 1;
+	constexpr int GREEN = 2;
+
+	return (health > GOOD_HEALTH) ? GREEN : ((health < LOW_HEALTH) ? RED : YELLOW);
 }
 
 void VTGameClient::send_date()

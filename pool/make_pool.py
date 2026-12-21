@@ -24,6 +24,7 @@ MOST_KEY_ROWS = 8
 AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2)]
 FLASH, GAME_OVER, VICTORY, SNOWBALL, HIT = 500, 501, 502, 505, 510
 WRENCH = 540
+HEALTH_BAR_POINTER, HEALTH_BAR = 545, 546  # Red, yellow and green
 # Themes: 0 = Halloween, shooting at scarecrows, 1 = Christmas, throwing snowballs at a green grump,
 # 2 = workshop, throwing wrenches at the service technician
 SHOT_POINTER, WEAPON_POINTER, WEAPON, BACKGROUND_POINTER, BACKGROUND = 520, 521, 530, 524, 535
@@ -122,10 +123,10 @@ class Pool:
         body = struct.pack("<HHBHBHBH", w, h, 0, font, 1, NULL, justification, len(data)) + data + b"\0"
         return (self.share(11, body), x, y)
 
-    def linear_bar(self, x, y, w, h, variable, most, colour, horizontal):
+    def linear_bar(self, x, y, w, h, variable, most, colour, horizontal, object_id=None):
         options = 0x01 | 0x20 | (0x10 if horizontal else 0)  # Border, grows to the right or up
         body = struct.pack("<HHBBBBHHHHHHB", w, h, colour, 1, options, 0, 0, most, variable, 0, NULL, 0, 0)
-        return (self.share(18, body), x, y)
+        return (self.add(object_id, 18, body) if object_id else self.share(18, body), x, y)
 
     def arched_bar(self, x, y, w, h, variable, most, colour, thickness):
         """A half circle that fills clockwise from the left."""
@@ -511,9 +512,12 @@ def add_hud(pool):
     label, digits = pool.font(cube(3, 3, 3), 4), pool.font(1, 7)
     date = " " * DATE_LENGTH
     pool.add(DATE, 11, struct.pack("<HHBHBHBH", 200, 16, 0, pool.font(cube(4, 4, 4), 3), 1, NULL, 0, len(date)) + date.encode() + b"\0")
+    for i, colour in enumerate((cube(5, 1, 0), cube(5, 5, 0), cube(1, 4, 0))):
+        pool.linear_bar(0, 0, 22, 90, VAR_HEALTH, 100, colour, False, HEALTH_BAR + i)
+    pool.add(HEALTH_BAR_POINTER, 27, struct.pack("<H", HEALTH_BAR + 2))
     hud = [(SCENE, 0, 0), pool.rectangle(0, 320, 480, 160, cube(0, 0, 2)), pool.rectangle(0, 320, 480, 4, cube(3, 3, 3)),
            pool.text(12, 334, 100, 16, "HEALTH", label), pool.number(12, 374, 100, 32, VAR_HEALTH, digits),
-           pool.linear_bar(118, 334, 22, 90, VAR_HEALTH, 100, cube(5, 1, 0), False),
+           (HEALTH_BAR_POINTER, 118, 334),
            pool.arched_bar(160, 356, 140, 136, VAR_AMMO, MAX_AMMO, cube(5, 4, 0), 18),
            pool.text(160, 334, 140, 16, "AMMO", label, 1), pool.number(198, 390, 64, 32, VAR_AMMO, digits),
            pool.text(326, 334, 140, 16, "ENEMIES", label), pool.number(326, 362, 64, 32, VAR_ENEMIES, digits),
@@ -557,7 +561,7 @@ def write_header(phases):
     ids = {"DATA_MASK": DATA_MASK, "KEY_MASK": KEY_MASK, "KEY_MASK_ROWS": KEY_MASK_ROWS,
            "VAR_HEALTH": VAR_HEALTH, "VAR_AMMO": VAR_AMMO, "VAR_ENEMIES": VAR_ENEMIES,
            "VAR_MINUTES": VAR_MINUTES, "VAR_SECONDS": VAR_SECONDS, "DATE": DATE,
-           "HIT": HIT,
+           "HIT": HIT, "HEALTH_BAR_POINTER": HEALTH_BAR_POINTER, "HEALTH_BAR": HEALTH_BAR,
            "GAME_OVER": GAME_OVER, "VICTORY": VICTORY, "FRAME_POINTER": FRAME_POINTER,
            "FLASH": FLASH, "SNOWBALL": SNOWBALL, "WRENCH": WRENCH, "SHOT_POINTER": SHOT_POINTER, "WEAPON_POINTER": WEAPON_POINTER,
            "WEAPON": WEAPON, "BACKGROUND_POINTER": BACKGROUND_POINTER, "BACKGROUND": BACKGROUND,

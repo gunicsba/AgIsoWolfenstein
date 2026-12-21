@@ -39,6 +39,8 @@ private:
 	static constexpr int THROW_PICTURES = 3;
 	static constexpr int NUMBER_OF_THEMES = 3;
 	static constexpr const char *THEME_FILE = "theme.txt";
+	static constexpr int GOOD_HEALTH = 80; ///< Above this the bar is green
+	static constexpr int LOW_HEALTH = 30; ///< Below this the bar is red
 	static constexpr std::uint32_t HIT_TIME_MS = 350;
 	static constexpr std::uint32_t MOVE_WAIT_TIME_MS = 200; ///< A press during a move is forgotten after this
 
@@ -61,6 +63,8 @@ private:
 	void show_hit(int side);
 	void update_hit(std::uint32_t elapsed_ms);
 	void show_message(std::uint16_t objectID, bool visible, bool &isShown);
+	/// @returns Which of the three bars belongs to the health
+	static int get_health_colour(int health);
 	void send_date();
 	void send_value(std::uint16_t objectID, int value, int &lastValue);
 
@@ -78,6 +82,7 @@ private:
 	bool isGameOverShown = false;
 	bool isVictoryShown = false;
 	int shownHealth = -1;
+	int shownHealthBar = -1;
 	int shownAmmo = -1;
 	int shownEnemies = -1;
 	int shownMinutes = -1;
