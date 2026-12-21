@@ -39,7 +39,10 @@ def read(connection):
 def drain():
     try:
         while True:
-            output.append(os.read(master, 4096))
+            text = os.read(master, 4096)
+            if not text:
+                break
+            output.append(text)
     except OSError:
         pass
 
@@ -75,7 +78,7 @@ for _ in range(10):  # Held, so it is one press
     time.sleep(0.04)
 time.sleep(0.4)
 os.write(master, b"\x03")
-assert game.wait(10) == 0, "exit code %s, 100 is for changed terminal settings: %s" % (game.returncode, output[-3:])
+assert game.wait(10) == 0, "exit code %s, 100 is for changed terminal settings: %s" % (game.returncode, b"".join(output)[-400:])
 assert connections, "the game didn't connect"
 
 with open(os.path.join(os.path.dirname(program), "log.txt")) as log:
