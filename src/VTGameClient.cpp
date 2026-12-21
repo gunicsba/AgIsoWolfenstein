@@ -192,11 +192,24 @@ void VTGameClient::update_hit(std::uint32_t elapsed_ms)
 
 void VTGameClient::start_shot()
 {
-	const bool isSnowball = Game::Theme::Snowballs == game.get_theme();
-
-	vt->send_execute_macro(isSnowball ? ids::MACRO_THROW : ids::MACRO_FIRE);
-	shotTime_ms = isSnowball ? SNOWBALL_TIME_MS : FLASH_TIME_MS;
-	shotPicturesLeft = isSnowball ? SNOWBALL_PICTURES : 1;
+	switch (game.get_theme())
+	{
+		case Game::Theme::Snowballs:
+			vt->send_execute_macro(ids::MACRO_THROW);
+			firstShotPicture = ids::SNOWBALL;
+			break;
+		case Game::Theme::Wrenches:
+			vt->send_execute_macro(ids::MACRO_THROW_WRENCH);
+			firstShotPicture = ids::WRENCH;
+			break;
+		default:
+			vt->send_execute_macro(ids::MACRO_FIRE);
+			shotTime_ms = FLASH_TIME_MS;
+			shotPicturesLeft = 1;
+			return;
+	}
+	shotTime_ms = THROW_TIME_MS;
+	shotPicturesLeft = THROW_PICTURES;
 }
 
 void VTGameClient::update_shot(std::uint32_t elapsed_ms)
@@ -207,8 +220,8 @@ void VTGameClient::update_shot(std::uint32_t elapsed_ms)
 		if (0 == shotTime_ms)
 		{
 			shotPicturesLeft--;
-			shotTime_ms = SNOWBALL_TIME_MS;
-			vt->send_change_numeric_value(ids::SHOT_POINTER, (shotPicturesLeft > 0) ? static_cast<std::uint32_t>(ids::SNOWBALL + SNOWBALL_PICTURES - shotPicturesLeft) : isobus::NULL_OBJECT_ID);
+			shotTime_ms = THROW_TIME_MS;
+			vt->send_change_numeric_value(ids::SHOT_POINTER, (shotPicturesLeft > 0) ? static_cast<std::uint32_t>(firstShotPicture + THROW_PICTURES - shotPicturesLeft) : isobus::NULL_OBJECT_ID);
 		}
 	}
 }
@@ -217,12 +230,12 @@ void VTGameClient::load_theme()
 {
 	int theme = 0;
 	std::ifstream(THEME_FILE) >> theme;
-	game.set_theme((1 == theme) ? Game::Theme::Snowballs : Game::Theme::Scarecrows);
+	game.set_theme(((theme > 0) && (theme < NUMBER_OF_THEMES)) ? static_cast<Game::Theme>(theme) : Game::Theme::Scarecrows);
 }
 
 void VTGameClient::change_theme()
 {
-	game.set_theme((Game::Theme::Scarecrows == game.get_theme()) ? Game::Theme::Snowballs : Game::Theme::Scarecrows);
+	game.set_theme(static_cast<Game::Theme>((static_cast<int>(game.get_theme()) + 1) % NUMBER_OF_THEMES));
 	std::ofstream(THEME_FILE) << static_cast<int>(game.get_theme());
 	send_theme();
 }

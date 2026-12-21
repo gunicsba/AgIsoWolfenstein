@@ -24,7 +24,8 @@ public:
 	enum class Theme
 	{
 		Scarecrows,
-		Snowballs
+		Snowballs,
+		Wrenches
 	};
 
 	enum class Step

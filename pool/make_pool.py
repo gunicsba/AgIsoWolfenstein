@@ -24,10 +24,12 @@ KEY_ORDER_12 = ["KEY_RIGHT", "KEY_BACK", "KEY_FIRE", "KEY_FIRE_2", None, "KEY_NE
                 "KEY_LEFT", "KEY_FORWARD", "KEY_FIRE_3", "KEY_FIRE_4", None, "KEY_THEME"]
 AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2)]
 # Execute Macro has one byte for the ID
-MACRO_INIT, MACRO_FIRE, MACRO_THROW, MACRO_PICK_UP, MACRO_HIT, MACRO_HIT_OFF = 1, 2, 3, 4, 10, 14
+MACRO_INIT, MACRO_FIRE, MACRO_THROW, MACRO_PICK_UP, MACRO_THROW_WRENCH, MACRO_HIT, MACRO_HIT_OFF = 1, 2, 3, 4, 5, 10, 14
 FLASH, GAME_OVER, VICTORY, SNOWBALL, HIT = 500, 501, 502, 505, 510
-# Themes: 0 = Halloween, shooting at scarecrows, 1 = Christmas, throwing snowballs at a green grump
-SHOT_POINTER, WEAPON_POINTER, WEAPON, BACKGROUND_POINTER, BACKGROUND = 520, 521, 522, 524, 525
+WRENCH = 540
+# Themes: 0 = Halloween, shooting at scarecrows, 1 = Christmas, throwing snowballs at a green grump,
+# 2 = workshop, throwing wrenches at the service technician
+SHOT_POINTER, WEAPON_POINTER, WEAPON, BACKGROUND_POINTER, BACKGROUND = 520, 521, 530, 524, 535
 START_AMMO, MAX_AMMO = 60, 99
 START_ENEMIES = 9  # On the default map
 DATE_LENGTH = 16  # 2026-12-21 14:05
@@ -59,7 +61,7 @@ def cube(r, g, b):
 class Pool:
     def __init__(self, theme):
         self.objects = {}
-        self.next_id = 10000
+        self.next_id = 20000
         self.styles = {}
         self.shared = {}
         self.drawings = 0
@@ -253,6 +255,34 @@ def pictures():
     return [tractor, wheat, sign]
 
 
+def wrench(x, y, length, degrees):
+    """An open-end wrench around x, y."""
+    end = [(.045, .2), (.14, .28), (.18, .39), (.13, .5), (.07, .48), (.07, .36), (0, .32), (-.07, .36), (-.07, .48),
+           (-.13, .5), (-.18, .39), (-.14, .28), (-.045, .2)]
+    c, s = math.cos(math.radians(degrees)), math.sin(math.radians(degrees))
+    return [([(x + length * (u * c - v * s), y + length * (u * s + v * c)) for u, v in points], colour)
+            for points, colour in ((end + [(-u, -v) for u, v in end], cube(4, 4, 4)), (box(-.012, -.24, .012, .24), cube(2, 2, 2)))]
+
+
+def technician(dead):
+    """In red overalls, with a laptop that shows an error."""
+    overall, stripe, skin, black = cube(4, 0, 0), cube(5, 5, 0), cube(5, 4, 3), 0
+    case, screen, warning = cube(1, 1, 1), cube(3, 5, 5), cube(5, 2, 0)
+    if dead:
+        return [(box(-.6, .84, -.48, .98), black), (box(-.5, .84, -.1, .96), overall), (box(-.14, .78, .22, .97), overall),
+                (box(.02, .78, .08, .97), stripe), (disc(.33, .87, .11), skin), (box(.4, .76, .5, .97), overall),
+                ([(-.36, .84), (-.3, .6), (.02, .6), (-.04, .84)], case), ([(-.31, .81), (-.27, .63), (-.03, .63), (-.07, .81)], screen)]
+    return [(box(-.25, .9, -.03, 1), black), (box(.03, .9, .25, 1), black),
+            (box(-.22, .3, -.03, .91), overall), (box(.03, .3, .22, .91), overall), (box(-.22, .7, -.03, .76), stripe),
+            (box(.03, .7, .22, .76), stripe), (box(-.26, -.24, .26, .36), overall), (box(-.4, -.22, -.26, .12), overall),
+            (box(.26, -.22, .4, .12), overall), (box(-.26, .27, .26, .33), stripe),
+            (box(-.28, -.14, .28, .22), case), (box(-.24, -.1, .24, .18), screen), ([(0, -.07), (.13, .15), (-.13, .15)], warning),
+            (box(-.015, 0, .015, .08), 1), (box(-.015, .1, .015, .13), 1),
+            (box(-.38, .04, -.26, .16), skin), (box(.26, .04, .38, .16), skin),
+            (disc(0, -.42, .19), skin), (box(-.2, -.68, .2, -.52), overall), (box(-.26, -.54, .26, -.49), case),
+            (box(-.1, -.46, -.05, -.4), black), (box(.05, -.46, .1, -.4), black), (box(-.11, -.34, .11, -.3), cube(2, 1, 0))]
+
+
 def scarecrow(dead):
     straw, coat, pole = cube(5, 4, 1), cube(3, 1, 0), cube(2, 1, 0)
     pumpkin, hat = cube(5, 2, 0), cube(1, 1, 0)
@@ -303,8 +333,12 @@ def sprites():
     cookie = [(disc(0, .74, .27), brown), (disc(0, .73, .24), cube(4, 3, 1))]
     cookie += [(box(x, y, x + .08, y + .07), brown) for x, y in ((-.14, .6), (.05, .64), (-.1, .8), (.08, .8), (-.02, .71))]
     milk = [(box(-.2, .42, .2, .98), cube(1, 2, 4)), (box(-.16, .52, .16, .95), 1), (box(.04, .3, .1, .55), cube(5, 0, 0))]
-    return {"Enemy": (scarecrow(False), grump(False)), "DeadEnemy": (scarecrow(True), grump(True)),
-            "Food": (chocolate, cookie), "Drink": (beer, milk)}
+    toolbox = [(box(-.16, .52, .16, .57), 0), (box(-.16, .52, -.11, .66), 0), (box(.11, .52, .16, .66), 0),
+               (box(-.38, .64, .38, .98), cube(5, 1, 0)), (box(-.38, .74, .38, .78), cube(2, 0, 0)), (box(-.06, .7, .06, .84), cube(4, 4, 4))]
+    coffee = [(box(.14, .62, .36, .88), cube(4, 4, 4)), (box(.16, .69, .28, .81), brown), (box(-.24, .54, .2, .98), 1),
+              (box(-.2, .54, .16, .61), brown), (box(-.24, .74, .2, .82), cube(0, 3, 0))]
+    return {"Enemy": (scarecrow(False), grump(False), technician(False)), "DeadEnemy": (scarecrow(True), grump(True), technician(True)),
+            "Food": (chocolate, cookie, toolbox), "Drink": (beer, milk, coffee)}
 
 
 def add_sprites(pool, kind, shapes, across, far):
@@ -382,6 +416,9 @@ def add_shots_and_weapons(pool):
     for i, (y, r) in enumerate(((225, 26), (185, 15), (162, 8))):
         pool.container(SNOWBALL + i, VIEW_W, VIEW_H, 0, ball(CX, y, r))
 
+    for i, (y, length, degrees) in enumerate(((215, 130, 20), (180, 80, 110), (163, 45, 200))):
+        pool.container(WRENCH + i, VIEW_W, VIEW_H, 0, [pool.polygon(points, colour) for points, colour in wrench(CX, y, length, degrees)])
+
     gun = [pool.polygon([(226, 230), (254, 230), (270, 319), (210, 319)], cube(1, 1, 1)),
            pool.polygon([(234, 230), (246, 230), (250, 319), (230, 319)], cube(3, 3, 3))]
     red = cube(3, 0, 0)
@@ -391,6 +428,12 @@ def add_shots_and_weapons(pool):
               pool.polygon([(250, 262), (234, 246), (240, 236), (254, 246)], red)] + ball(262, 226, 20)
     pool.container(WEAPON, VIEW_W, VIEW_H, 0, gun)
     pool.container(WEAPON + 1, VIEW_W, VIEW_H, 0, mitten)
+    skin = cube(5, 4, 3)
+    fist = [(((258, 288), (302, 288), (318, 319), (250, 319)), cube(0, 3, 0)), (box(252, 280, 308, 294), cube(0, 2, 0)),
+            (((250, 246), (298, 240), (306, 256), (302, 281), (258, 281), (248, 266)), skin)]
+    fist += [(box(250, y, 276, y + 1), cube(3, 2, 1)) for y in (254, 262, 270)]
+    pool.container(WEAPON + 2, VIEW_W, VIEW_H, 0, [pool.polygon([(x + 70, y) for x, y in points], colour)  # Beside the target
+                                                     for points, colour in wrench(264, 236, 150, -12) + fist])
     pool.add(SHOT_POINTER, 27, struct.pack("<H", NULL))
     pool.add(WEAPON_POINTER, 27, struct.pack("<H", WEAPON + pool.theme))
     return [(SHOT_POINTER, 0, 0), (WEAPON_POINTER, 0, 0)]
@@ -400,7 +443,7 @@ def build_scene(pool, hidden, shown):
     phases = [build_phase(pool, phase) for phase in range(len(PHASES))]
 
     fog = round(FOCAL_Y / 2 / FAR)
-    for theme, (sky, ground) in enumerate(((cube(3, 2, 1), cube(2, 2, 2)), (cube(3, 4, 4), cube(4, 4, 5)))):
+    for theme, (sky, ground) in enumerate(((cube(3, 2, 1), cube(2, 2, 2)), (cube(3, 4, 4), cube(4, 4, 5)), (cube(4, 4, 3), cube(2, 3, 2)))):
         pool.container(BACKGROUND + theme, VIEW_W, VIEW_H, 0,
                        [pool.rectangle(0, 0, VIEW_W, 160, sky), pool.rectangle(0, 160, VIEW_W, 160, ground),
                         pool.rectangle(0, 160 - fog, VIEW_W, 2 * fog, 0)])
@@ -454,6 +497,7 @@ def add_macros(pool):
     pool.macro(MACRO_INIT, [hide_show(i, 0) for i in hits + [GAME_OVER, VICTORY]] + [set_value(SHOT_POINTER, NULL)])
     pool.macro(MACRO_FIRE, [set_value(SHOT_POINTER, FLASH), tone(1, 220, 80, 0)])
     pool.macro(MACRO_THROW, [set_value(SHOT_POINTER, SNOWBALL), tone(1, 520, 60, 0)])
+    pool.macro(MACRO_THROW_WRENCH, [set_value(SHOT_POINTER, WRENCH), tone(1, 880, 60, 0)])
     pool.macro(MACRO_PICK_UP, [tone(2, 1200, 50, 30)])
     for i, object_id in enumerate(hits):
         pool.macro(MACRO_HIT + i, [hide_show(object_id, 1), tone(2, 740, 90, 50)])
@@ -492,7 +536,8 @@ def key_designator(pool, label):
     shapes = {"Fwd": [(points, dark) for points in up], "Back": [([(x, 44 - y) for x, y in points], dark) for points in up],
               "Left": [(points, dark) for points in left], "Right": [([(60 - x, y) for x, y in points], dark) for points in left],
               "FIRE": [(disc(30, 22, 19), red), (disc(30, 22, 13), 1), (disc(30, 22, 7), red)],
-              "Mode": [(disc(18, 23, 14), cube(5, 2, 0)), (box(16, 4, 20, 11), cube(1, 3, 0)), (disc(43, 23, 14), cube(1, 2, 4)), (disc(42, 22, 11), 1)],
+              "Mode": [(disc(16, 15, 10), cube(5, 2, 0)), (box(14, 2, 18, 7), cube(1, 3, 0)), (disc(44, 14, 10), cube(1, 2, 4)), (disc(43, 13, 8), 1)]
+              + [(points, cube(2, 2, 2)) for points, _ in wrench(30, 34, 48, 90)[:1]],
               "New": [(((18, 6), (46, 23), (18, 40)), cube(0, 3, 0))],
               "Move": [(((30, 2), (44, 16), (16, 16)), dark), (((16, 28), (44, 28), (30, 42)), dark)],
               "Turn": [(((4, 22), (20, 8), (20, 36)), dark), (((40, 8), (56, 22), (40, 36)), dark)]}
@@ -519,10 +564,11 @@ def write_header(phases):
     ids = {"DATA_MASK": DATA_MASK, "KEY_MASK": KEY_MASK, "KEY_MASK_12": KEY_MASK_12,
            "VAR_HEALTH": VAR_HEALTH, "VAR_AMMO": VAR_AMMO, "VAR_ENEMIES": VAR_ENEMIES,
            "VAR_MINUTES": VAR_MINUTES, "VAR_SECONDS": VAR_SECONDS, "DATE": DATE,
-           "MACRO_INIT": MACRO_INIT, "MACRO_FIRE": MACRO_FIRE, "MACRO_THROW": MACRO_THROW, "MACRO_PICK_UP": MACRO_PICK_UP,
+           "MACRO_INIT": MACRO_INIT, "MACRO_FIRE": MACRO_FIRE, "MACRO_THROW": MACRO_THROW, "MACRO_THROW_WRENCH": MACRO_THROW_WRENCH,
+           "MACRO_PICK_UP": MACRO_PICK_UP,
            "MACRO_HIT": MACRO_HIT, "MACRO_HIT_OFF": MACRO_HIT_OFF,
            "GAME_OVER": GAME_OVER, "VICTORY": VICTORY, "FRAME_POINTER": FRAME_POINTER,
-           "FLASH": FLASH, "SNOWBALL": SNOWBALL, "SHOT_POINTER": SHOT_POINTER, "WEAPON_POINTER": WEAPON_POINTER,
+           "FLASH": FLASH, "SNOWBALL": SNOWBALL, "WRENCH": WRENCH, "SHOT_POINTER": SHOT_POINTER, "WEAPON_POINTER": WEAPON_POINTER,
            "WEAPON": WEAPON, "BACKGROUND_POINTER": BACKGROUND_POINTER, "BACKGROUND": BACKGROUND,
            "FRAME": FRAME, "POINTER_BASE": POINTER_BASE}
     ids.update({name: KEY_MASK + code for code, (name, _) in enumerate(KEYS, 1) if name})

@@ -181,7 +181,7 @@ static void test_view_sizes()
 	std::cout << "Drawings per view: average " << (static_cast<double>(total) / views) << ", largest " << largest << std::endl;
 }
 
-/// "game_test x y direction phase [snow]" prints the drawings in the view for make_pool.py --show.
+/// "game_test x y direction phase [theme]" prints the drawings in the view for make_pool.py --show.
 /// Phase 0 is at rest, then come the views of a step, and the last one is halfway to the next direction.
 int main(int argc, char **argv)
 {
@@ -189,7 +189,7 @@ int main(int argc, char **argv)
 	{
 		Game game;
 		game.place_player(std::atoi(argv[1]), std::atoi(argv[2]), std::atoi(argv[3]));
-		game.set_theme((6 == argc) ? Game::Theme::Snowballs : Game::Theme::Scarecrows);
+		game.set_theme(static_cast<Game::Theme>((6 == argc) ? std::atoi(argv[5]) : 0));
 		auto views = game.get_step_views();
 		views.insert(views.begin(), game.get_view());
 		views.push_back(game.get_turning_view());

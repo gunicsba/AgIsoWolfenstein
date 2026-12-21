@@ -35,8 +35,9 @@ private:
 	static constexpr std::uint32_t STEP_TIME_MS = 60; ///< For each view of a move
 	static constexpr std::uint32_t SLANTED_STEP_TIME_MS = 100;
 	static constexpr std::uint32_t FLASH_TIME_MS = 120;
-	static constexpr std::uint32_t SNOWBALL_TIME_MS = 80; ///< For each of its three pictures
-	static constexpr int SNOWBALL_PICTURES = 3;
+	static constexpr std::uint32_t THROW_TIME_MS = 80; ///< For each of its three pictures
+	static constexpr int THROW_PICTURES = 3;
+	static constexpr int NUMBER_OF_THEMES = 3;
 	static constexpr const char *THEME_FILE = "theme.txt";
 	static constexpr std::uint32_t HIT_TIME_MS = 350;
 	static constexpr std::uint32_t MOVE_WAIT_TIME_MS = 200; ///< A press during a move is forgotten after this
@@ -83,6 +84,7 @@ private:
 	std::string shownDate;
 	std::uint32_t shotTime_ms = 0; ///< Until the next picture of the shot
 	int shotPicturesLeft = 0;
+	std::uint16_t firstShotPicture = ids::SNOWBALL;
 	std::atomic_bool isThemeChangeRequested{ false };
 	std::uint32_t hitTime_ms = 0;
 	bool wasConnected = false;

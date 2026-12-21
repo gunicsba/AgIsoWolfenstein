@@ -1,21 +1,24 @@
 # AgIsoWolfenstein
 
-A small Wolfenstein-style shooter that runs as an ISOBUS ECU and is drawn by a Virtual Terminal. The enemies are scarecrows, or a green grump to throw snowballs at. The Mode key switches between the two, and the choice is kept in `theme.txt`.
+[![Build](https://github.com/gunicsba/AgIsoWolfenstein/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/gunicsba/AgIsoWolfenstein/actions/workflows/build.yml)
+
+A small Wolfenstein-style shooter that runs as an ISOBUS ECU and is drawn by a Virtual Terminal. The enemies are scarecrows to shoot at, a green grump to throw snowballs at, or the service technician to throw a big wrench at. The Mode key switches between them, and the choice is kept in `theme.txt`.
 
 There are twelve directions, 30° apart. In the slanted ones you step like a knight in chess, or one cell if a wall is in the way. A shot hits the nearest enemy near the middle of the view. Food and drinks are left for later while you have more than 90 of what they give. The clock starts with your first move and stops when the game ends.
 
-Food refills the ammunition and drinks the health: chocolate and beer, or cookies and milk.
+Food refills the ammunition and drinks the health: chocolate and beer, cookies and milk, or a toolbox and coffee.
 
 ![A scarecrow in a brick hall](docs/screenshot.png)
 ![The green grump in the snow](docs/screenshot_snow.png)
+![The service technician in the workshop](docs/screenshot_wrench.png)
 
-The ECU keeps the game state and decides which walls are visible. The VT holds a drawing of every wall and enemy as seen from every relative place, and the ECU only points it to the ones in the view, so no picture crosses the bus during the game. The object pool is about 615 kB. It is uploaded once, and the VT stores it.
+The ECU keeps the game state and decides which walls are visible. The VT holds a drawing of every wall and enemy as seen from every relative place, and the ECU only points it to the ones in the view, so no picture crosses the bus during the game. The object pool is about 685 kB. It is uploaded once, and the VT stores it.
 
 > For a test bus or a virtual bus only. Don't connect it to a tractor.
 
 ## Download
 
-The Windows program is on the [releases page](https://github.com/gunicsba/AgIsoWolfenstein/releases). Unpack the zip and start `AgIsoWolfenstein.exe` from its folder. Pushing a tag like `v0.1.0` makes a new release.
+The Windows program is on the [releases page](https://github.com/gunicsba/AgIsoWolfenstein/releases). Unpack the zip and start `AgIsoWolfenstein.exe` from its folder. Pushing a tag like `v0.1.0` makes a new release. Every other push is built too, and the program is attached to its run.
 
 ## Build and run
 
@@ -58,7 +61,7 @@ Start a VT on the same bus, for example AgIsoVirtualTerminal with the Proemion C
 | Turn 30° left / right | Left, Right | Turn (analogue, returns to 50 %) |
 | Shoot | FIRE | FIRE (momentary switch) |
 | New game | New | |
-| Scarecrows or snowballs | Mode | |
+| Scarecrows, snowballs or wrenches | Mode | |
 
 When you are hit, a red bar shows which side the shot came from and the VT beeps. The pictures hang only on the walls to your left and right, never on the one ahead.
 
