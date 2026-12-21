@@ -5,10 +5,9 @@
 #include <array>
 #include <cstdlib>
 
-static constexpr std::array<int, 4> STEP_X = { 0, 1, 0, -1 };
-static constexpr std::array<int, 4> STEP_Y = { -1, 0, 1, 0 };
+static constexpr std::array<int, 8> STEP_X = { 0, 1, 1, 1, 0, -1, -1, -1 };
+static constexpr std::array<int, 8> STEP_Y = { -1, -1, 0, 1, 1, 1, 0, -1 };
 
-// '#' wall, 'E' enemy, 'P' player start
 static const std::vector<std::string> DEFAULT_MAP = {
 	"########################",
 	"#......##......#.......#",
@@ -90,10 +89,10 @@ bool Game::act(Action action)
 				move(-1);
 				break;
 			case Action::TurnLeft:
-				direction = (direction + 3) % 4;
+				direction = (direction + DIRECTIONS - 1) % DIRECTIONS;
 				break;
 			case Action::TurnRight:
-				direction = (direction + 1) % 4;
+				direction = (direction + 1) % DIRECTIONS;
 				break;
 			case Action::Fire:
 				if (ammo > 0)
@@ -115,7 +114,8 @@ void Game::move(int steps)
 	const int y = playerY + steps * STEP_Y[direction];
 	const Enemy *enemy = find_enemy(x, y);
 
-	if (!is_wall(x, y) && ((nullptr == enemy) || (enemy->health <= 0)))
+	// The player doesn't fit between two walls that touch at a corner, nor past one corner
+	if (!is_wall(x, y) && !is_wall(playerX, y) && !is_wall(x, playerY) && ((nullptr == enemy) || (enemy->health <= 0)))
 	{
 		playerX = x;
 		playerY = y;
@@ -125,8 +125,10 @@ void Game::move(int steps)
 void Game::fire()
 {
 	ammo--;
-	for (int x = playerX, y = playerY; !is_wall(x, y); x += STEP_X[direction], y += STEP_Y[direction])
+	for (int x = playerX, y = playerY; is_open(x, y, direction);)
 	{
+		x += STEP_X[direction];
+		y += STEP_Y[direction];
 		for (auto &enemy : enemies)
 		{
 			if ((enemy.x == x) && (enemy.y == y) && (enemy.health > 0))
@@ -148,49 +150,62 @@ int Game::tick(std::uint32_t elapsed_ms)
 	}
 	for (auto &enemy : enemies)
 	{
-		enemy.aimTime_ms = can_see_player(enemy) ? enemy.aimTime_ms + elapsed_ms : 0;
+		const int heading = get_shooting_direction(enemy);
+
+		enemy.aimTime_ms = (heading >= 0) ? enemy.aimTime_ms + elapsed_ms : 0;
 		if (enemy.aimTime_ms >= ENEMY_AIM_TIME_MS)
 		{
+			constexpr std::array<int, DIRECTIONS> SIDES = { 0, 1, 1, 1, 2, 3, 3, 3 };
+
 			enemy.aimTime_ms = 0;
 			health = std::max(0, health - ENEMY_DAMAGE);
-			for (int side = 0; side < 4; side++)
-			{
-				const int heading = (direction + side) % 4;
-				if (((enemy.x - playerX) * STEP_X[heading] + (enemy.y - playerY) * STEP_Y[heading]) > 0)
-				{
-					hitSide = side;
-				}
-			}
+			hitSide = SIDES[(heading - direction + DIRECTIONS) % DIRECTIONS];
 		}
 	}
 	return hitSide;
 }
 
-bool Game::can_see_player(const Enemy &enemy) const
+bool Game::is_open(int x, int y, int heading) const
 {
-	const int dx = playerX - enemy.x;
-	const int dy = playerY - enemy.y;
-	const int distance = std::abs(dx) + std::abs(dy);
-	bool retVal = (enemy.health > 0) && ((0 == dx) || (0 == dy)) && (distance > 0) && (distance <= ENEMY_RANGE);
+	const int nextX = x + STEP_X[heading];
+	const int nextY = y + STEP_Y[heading];
 
-	for (int i = 1; retVal && (i < distance); i++)
+	return !is_wall(nextX, nextY) && (!is_wall(x, nextY) || !is_wall(nextX, y));
+}
+
+int Game::get_shooting_direction(const Enemy &enemy) const
+{
+	for (int heading = 0; (enemy.health > 0) && (heading < DIRECTIONS); heading++)
 	{
-		retVal = !is_wall(enemy.x + i * dx / distance, enemy.y + i * dy / distance);
+		int x = playerX;
+		int y = playerY;
+		for (int i = 0; (i < ENEMY_RANGE) && is_open(x, y, heading); i++)
+		{
+			x += STEP_X[heading];
+			y += STEP_Y[heading];
+			if ((x == enemy.x) && (y == enemy.y))
+			{
+				return heading;
+			}
+		}
 	}
-	return retVal;
+	return -1;
 }
 
 std::vector<std::uint16_t> Game::get_view(Phase phase) const
 {
 	std::vector<std::uint16_t> view;
 	std::array<bool, VIEW_WIDTH> covered = {};
-	const int right = (direction + 1) % 4;
+	// The diagonal directions are drawn as the straight one to their left, turned by 45 degrees
+	const int ahead = direction - direction % 2;
+	const int right = (ahead + 2) % DIRECTIONS;
+	const int phaseIndex = static_cast<int>(phase) + (direction % 2) * PHASES_PER_DIRECTION;
 
 	// Every wall reaches higher than the ones behind it, so a covered column hides all that follow
-	for (const auto &slot : SLOTS[static_cast<int>(phase)])
+	for (const auto &slot : SLOTS[phaseIndex])
 	{
-		const int x = playerX + slot.depth * STEP_X[direction] + slot.lateral * STEP_X[right];
-		const int y = playerY + slot.depth * STEP_Y[direction] + slot.lateral * STEP_Y[right];
+		const int x = playerX + slot.depth * STEP_X[ahead] + slot.lateral * STEP_X[right];
+		const int y = playerY + slot.depth * STEP_Y[ahead] + slot.lateral * STEP_Y[right];
 		const auto first = covered.begin() + slot.left;
 		const auto last = covered.begin() + slot.right;
 		const bool isEnemy = (SlotKind::Enemy == slot.kind) || (SlotKind::DeadEnemy == slot.kind);
@@ -204,14 +219,14 @@ std::vector<std::uint16_t> Game::get_view(Phase phase) const
 			const Enemy *enemy = find_enemy(x, y);
 			if ((nullptr != enemy) && ((enemy->health > 0) == (SlotKind::Enemy == slot.kind)))
 			{
-				view.push_back(slot.objectID);
+				view.push_back(static_cast<std::uint16_t>(slot.objectID + static_cast<int>(theme)));
 			}
 		}
 		else
 		{
 			// The side of the wall that is seen, relative to the player
 			const int side = (SlotKind::Front == slot.kind) ? 2 : ((SlotKind::Back == slot.kind) ? 0 : ((slot.lateral > 0) ? 3 : 1));
-			const int picture = slot.hasPictures ? get_picture(x, y, (direction + side) % 4) : 0;
+			const int picture = slot.hasPictures ? get_picture(x, y, (ahead / 2 + side) % 4) : 0;
 
 			view.push_back(static_cast<std::uint16_t>(slot.objectID + picture));
 			std::fill(first, last, true);
@@ -232,6 +247,16 @@ void Game::place_player(int x, int y, int newDirection)
 	playerX = x;
 	playerY = y;
 	direction = newDirection;
+}
+
+void Game::set_theme(Theme newTheme)
+{
+	theme = newTheme;
+}
+
+Game::Theme Game::get_theme() const
+{
+	return theme;
 }
 
 bool Game::is_wall(int x, int y) const

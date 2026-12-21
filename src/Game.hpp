@@ -20,14 +20,20 @@ public:
 		NewGame
 	};
 
+	/// @brief What the enemies look like, in the order of their drawings
+	enum class Theme
+	{
+		Scarecrows,
+		Snowballs
+	};
+
 	/// @brief Where the player looks from, in the order of SLOTS
 	enum class Phase
 	{
 		Rest,
 		OneThirdAhead,
 		TwoThirdsAhead,
-		TurnedRight30,
-		TurnedRight60
+		TurningRight ///< Halfway to the next direction
 	};
 
 	enum class State
@@ -38,6 +44,7 @@ public:
 	};
 
 	Game();
+	/// @param[in] map '#' wall, 'E' enemy, 'P' player start
 	explicit Game(const std::vector<std::string> &map);
 
 	/// @returns true if a shot was fired
@@ -50,8 +57,11 @@ public:
 	/// @brief The drawings that make up the view, nearest first
 	std::vector<std::uint16_t> get_view(Phase phase) const;
 
-	/// @param[in] newDirection 0 = north, 1 = east, 2 = south, 3 = west
+	/// @param[in] newDirection In steps of 45 degrees, 0 = north, 2 = east
 	void place_player(int x, int y, int newDirection);
+
+	void set_theme(Theme newTheme);
+	Theme get_theme() const;
 
 	bool is_wall(int x, int y) const;
 	State get_state() const;
@@ -71,6 +81,7 @@ private:
 		std::uint32_t aimTime_ms;
 	};
 
+	static constexpr int DIRECTIONS = 8;
 	static constexpr int START_HEALTH = 100;
 	static constexpr int ENEMY_HEALTH = 2;
 	static constexpr int ENEMY_DAMAGE = 8;
@@ -81,11 +92,15 @@ private:
 	void move(int steps);
 	void fire();
 	int get_picture(int x, int y, int side) const;
-	bool can_see_player(const Enemy &enemy) const;
+	/// @brief Checks if a shot or a look gets from a cell to the next, on a diagonal between the two cells beside
+	bool is_open(int x, int y, int heading) const;
+	/// @returns The direction from the player to the enemy, or -1 if it can't shoot at the player
+	int get_shooting_direction(const Enemy &enemy) const;
 	const Enemy *find_enemy(int x, int y) const;
 
 	std::vector<std::string> map;
 	std::vector<Enemy> enemies;
+	Theme theme = Theme::Scarecrows;
 	int playerX = 1;
 	int playerY = 1;
 	int direction = 0;

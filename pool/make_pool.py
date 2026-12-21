@@ -17,23 +17,29 @@ CX, CY = VIEW_W / 2, VIEW_H / 2
 WORKING_SET, DATA_MASK, KEY_MASK, KEY_MASK_12, SCENE = 0, 100, 200, 220, 300
 VAR_HEALTH, VAR_AMMO, VAR_ENEMIES = 400, 401, 402
 KEYS = [("KEY_FORWARD", "Fwd"), ("KEY_BACK", "Back"), ("KEY_LEFT", "Left"), ("KEY_RIGHT", "Right"),
-        ("KEY_FIRE", "FIRE"), ("KEY_NEW_GAME", "New"), ("KEY_FIRE_2", "FIRE"), (None, ""), (None, "")]
-# A VT with two columns fills the right one first, so this is Left Right / Fwd Back / FIRE FIRE / - / - / New
-KEY_ORDER_12 = ["KEY_RIGHT", "KEY_BACK", "KEY_FIRE", None, None, "KEY_NEW_GAME", "KEY_LEFT", "KEY_FORWARD", "KEY_FIRE_2"]
+        ("KEY_FIRE", "FIRE"), ("KEY_NEW_GAME", "New"), ("KEY_THEME", "Mode"), ("KEY_FIRE_2", "FIRE"),
+        (None, ""), (None, ""), (None, ""), (None, "")]
+# A VT with two columns fills the right one first, so this is Left Right / Fwd Back / FIRE FIRE / - / - / Mode New
+KEY_ORDER_12 = ["KEY_RIGHT", "KEY_BACK", "KEY_FIRE", None, None, "KEY_NEW_GAME", "KEY_LEFT", "KEY_FORWARD", "KEY_FIRE_2",
+                None, None, "KEY_THEME"]
 AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2)]
 # Execute Macro has one byte for the ID
-MACRO_INIT, MACRO_FIRE_ON, MACRO_FIRE_OFF, MACRO_HIT, MACRO_HIT_OFF = 1, 2, 3, 10, 14
-FLASH, GAME_OVER, VICTORY, HIT = 500, 501, 502, 510
+MACRO_INIT, MACRO_FIRE, MACRO_THROW, MACRO_HIT, MACRO_HIT_OFF = 1, 2, 3, 10, 14
+FLASH, GAME_OVER, VICTORY, SNOWBALL, HIT = 500, 501, 502, 505, 510
+# Themes: 0 = shooting at scarecrows, 1 = throwing snowballs at a green grump
+SHOT_POINTER, WEAPON_POINTER, WEAPON, BACKGROUND_POINTER, BACKGROUND = 520, 521, 522, 524, 525
 START_AMMO = 60
 
 # The view is one of two frames, so that the other can be prepared unseen. A frame is a list of object pointers,
 # the farthest first, and each points to a drawing: one wall or one enemy as seen from one place.
 FRAME_POINTER, FRAME, POINTER_BASE, POINTER_STEP, POINTERS = 310, 311, 320, 40, 40
 DRAWING_BASE = 1000
-# Where the eye is: steps walked and degrees turned right. The game plays these between two cells or directions.
-PHASES = ((0, 0), (1 / 3, 0), (2 / 3, 0), (0, 30), (0, 60))
+# Where the eye is: distance walked and degrees turned right. For the four straight directions and for the four
+# diagonal ones: at rest, 1/3 and 2/3 of a step ahead, and on the way to the next direction.
+DIAGONAL = math.sqrt(2)
+PHASES = ((0, 0), (1 / 3, 0), (2 / 3, 0), (0, 22.5), (0, 45), (DIAGONAL / 3, 45), (DIAGONAL * 2 / 3, 45), (0, 67.5))
 FAR = 6.8  # Walls that start farther away are not drawn
-PICTURE_FAR = 5.5
+PICTURE_FAR = 5
 NEAR = 0.15
 EYE_BACK = 0.2  # The eye is this far behind the middle of the cell
 FOCAL_X, FOCAL_Y = 252, 176  # The size of a cell at distance 1, in pixels
@@ -45,12 +51,13 @@ def cube(r, g, b):
 
 
 class Pool:
-    def __init__(self):
+    def __init__(self, theme):
         self.objects = {}
         self.next_id = 10000
         self.styles = {}
         self.shared = {}
         self.drawings = 0
+        self.theme = theme
 
     def add(self, object_id, object_type, body):
         assert object_id not in self.objects, object_id
@@ -96,6 +103,8 @@ class Pool:
         w, h = max(p[0] for p in points) - left, max(p[1] for p in points) - top
         if w == 0 or h == 0:
             return self.rectangle(left, top, w + 1, h + 1, colour)
+        if len(points) == 4 and all(x in (left, left + w) and y in (top, top + h) for x, y in points):
+            return self.rectangle(left, top, w + 1, h + 1, colour)
         line, fill = self.style(colour)
         body = struct.pack("<HHHHBBB", w + 1, h + 1, line, fill, 1, len(points), 0)
         for x, y in points:
@@ -127,6 +136,10 @@ def hide_show(object_id, show):
     return struct.pack("<BHB4s", 0xA0, object_id, show, b"\xff" * 4)
 
 
+def set_value(object_id, value):
+    return struct.pack("<BHBI", 0xA8, object_id, 0xFF, value)
+
+
 def clip_edge(points, axis, limit, keep_less):
     out = []
     for i, current in enumerate(points):
@@ -146,12 +159,31 @@ def clip_to_view(points):
     return points
 
 
+def grump(dead):
+    fur, dark, belly = cube(1, 4, 0), cube(0, 2, 0), cube(3, 5, 1)
+    red, white = cube(4, 0, 0), 1
+    if dead:
+        return [(box(-0.6, 0.86, 0.55, 0.99), white), (box(-0.45, 0.76, 0.2, 0.92), fur), (box(0.15, 0.72, 0.45, 0.93), fur),
+                ([(0.45, 0.72), (0.7, 0.9), (0.45, 0.93)], red)]
+    return [(box(-0.24, 0.6, -0.04, 1.0), dark), (box(0.04, 0.6, 0.24, 1.0), dark),
+            ([(-0.2, -0.12), (0.2, -0.12), (0.36, 0.45), (0.25, 0.75), (-0.25, 0.75), (-0.36, 0.45)], fur),
+            ([(-0.12, 0.1), (0.12, 0.1), (0.2, 0.45), (0.12, 0.65), (-0.12, 0.65), (-0.2, 0.45)], belly),
+            ([(-0.2, -0.1), (-0.1, 0.05), (-0.45, 0.4), (-0.58, 0.3)], fur),
+            ([(0.2, -0.1), (0.1, 0.05), (0.45, 0.4), (0.58, 0.3)], fur),
+            ([(-0.16, -0.55), (0.16, -0.55), (0.26, -0.3), (0.16, -0.08), (-0.16, -0.08), (-0.26, -0.3)], fur),
+            ([(-0.18, -0.45), (-0.02, -0.33), (-0.16, -0.31)], cube(5, 5, 0)),
+            ([(0.18, -0.45), (0.16, -0.31), (0.02, -0.33)], cube(5, 5, 0)),
+            ([(-0.12, -0.14), (0, -0.22), (0.12, -0.14), (0, -0.17)], 0),
+            ([(-0.2, -0.56), (0.2, -0.56), (0.34, -0.8), (0.05, -0.92)], red),
+            (box(-0.23, -0.62, 0.23, -0.53), white), (box(0.28, -0.84, 0.42, -0.72), white)]
+
+
 class Camera:
     """x is to the right and z ahead of the player, in cells from the middle of the player's cell."""
 
     def __init__(self, walked, degrees):
         self.sin, self.cos = math.sin(math.radians(degrees)), math.cos(math.radians(degrees))
-        self.x, self.z = -EYE_BACK * self.sin, walked - EYE_BACK * self.cos
+        self.x, self.z = (walked - EYE_BACK) * self.sin, (walked - EYE_BACK) * self.cos
 
     def turn(self, x, z):
         """Returns the position across the view and the distance."""
@@ -227,16 +259,16 @@ def scarecrow(dead):
             (box(-0.1, -0.34, 0.1, -0.29), 0)]
 
 
-def faces(depth, lateral):
+def faces(depth, lateral, eye):
     """The faces of a wall cell the player can see: (kind, left end, right end)."""
     x0, x1, z0, z1 = lateral - 0.5, lateral + 0.5, depth - 0.5, depth + 0.5
-    if depth > 0:
+    if z0 > eye.z:
         yield "Front", (x0, z0), (x1, z0)
-    if depth < 0:
+    if z1 < eye.z:
         yield "Back", (x1, z1), (x0, z1)
-    if lateral > 0:
+    if x0 > eye.x:
         yield "Side", (x0, z1), (x0, z0)
-    if lateral < 0:
+    if x1 < eye.x:
         yield "Side", (x1, z0), (x1, z1)
 
 
@@ -245,28 +277,30 @@ def add_drawing(pool, polygons):
     columns = [round(x) for points, _ in polygons for x, _ in points]
     if not columns or max(columns) == min(columns):
         return None
-    children = [pool.polygon(points, colour) for points, colour in polygons if points]
     object_id = DRAWING_BASE + pool.drawings
     pool.drawings += 1
-    pool.container(object_id, VIEW_W, VIEW_H, 0, children)
+    pool.container(object_id, VIEW_W, VIEW_H, 0, [pool.polygon(points, colour) for points, colour in polygons if points])
     return object_id, min(columns), max(columns)
 
 
 def build_phase(pool, phase):
     """Returns the slots that can be in the view, nearest first."""
     camera = Camera(*PHASES[phase])
-    # From 45 degrees on, the walls ahead are the side walls of the new direction
-    picture_kinds = ("Front", "Back") if PHASES[phase][1] > 45 else ("Side",)
-    cells = sorted(((d, l) for d in range(-3, 9) for l in range(-9, 10) if (d, l) != (0, 0)), key=lambda c: abs(c[0]) + abs(c[1]))
+    # A wall straight ahead never has a picture
+    picture_kinds = ("Side",) if PHASES[phase][1] == 0 else ("Front", "Back", "Side")
+    eye_cell = (round(camera.z), round(camera.x))
+    cells = sorted(((d, l) for d in range(-5, 10) for l in range(-9, 10) if (d, l) != (0, 0)),
+                   key=lambda c: abs(c[0] - eye_cell[0]) + abs(c[1] - eye_cell[1]))
     slots = []
     for depth, lateral in cells:
         middle = camera.turn(lateral, depth)[1]
         for kind, dead in (("Enemy", False), ("DeadEnemy", True)):
-            drawing = middle < FAR and add_drawing(pool, [(camera.draw_sprite(quad, lateral, depth), colour)
-                                                          for quad, colour in scarecrow(dead)])
-            if drawing:
-                slots.append((kind, depth, lateral, "false", *drawing))
-        for kind, left, right in faces(depth, lateral):
+            # The drawing for the other theme follows, and covers at least the same columns or none
+            drawings = [middle < FAR and add_drawing(pool, [(camera.draw_sprite(quad, lateral, depth), colour)
+                                                            for quad, colour in enemy(dead)]) for enemy in (scarecrow, grump)]
+            if all(drawings):
+                slots.append((kind, depth, lateral, "false", *drawings[0]))
+        for kind, left, right in faces(depth, lateral, camera):
             ends = (camera.turn(*left)[1], camera.turn(*right)[1])
             if min(ends) > FAR:
                 continue
@@ -283,32 +317,61 @@ def build_phase(pool, phase):
             has_pictures = kind in picture_kinds and middle < PICTURE_FAR
             slots.append((kind, depth, lateral, str(has_pictures).lower(), *drawing))
             for picture in pictures() if has_pictures else ():
-                add_drawing(pool, wall + [(camera.draw_face(quad, left, right), colour) for quad, colour in picture])
+                hanging = [pool.polygon(points, colour) for points, colour in
+                           ((camera.draw_face(quad, left, right), colour) for quad, colour in picture) if points]
+                pool.container(DRAWING_BASE + pool.drawings, VIEW_W, VIEW_H, 0, [(drawing[0], 0, 0)] + hanging)
+                pool.drawings += 1
     return slots
+
+
+def add_shots_and_weapons(pool):
+    """What changes with the theme besides the enemies. Returns the children of the scene."""
+    def ball(x, y, r):
+        return [pool.polygon([(x + r * px, y + r * py) for px, py in disc(0, 0, 1)], colour) if scale == 1 else
+                pool.polygon([(x - r * .2 + r * scale * px, y - r * .2 + r * scale * py) for px, py in disc(0, 0, 1)], colour)
+                for scale, colour in ((1, cube(3, 4, 5)), (.7, 1))]
+
+    flash = [pool.polygon([(240, 165), (258, 200), (290, 195), (268, 225), (240, 250), (212, 225), (190, 195), (222, 200)],
+                          cube(5, 5, 0)),
+             pool.polygon([(240, 190), (254, 215), (240, 240), (226, 215)], 1)]
+    pool.container(FLASH, VIEW_W, VIEW_H, 0, flash)
+    for i, (y, r) in enumerate(((225, 26), (185, 15), (162, 8))):
+        pool.container(SNOWBALL + i, VIEW_W, VIEW_H, 0, ball(CX, y, r))
+
+    gun = [pool.polygon([(226, 230), (254, 230), (270, 319), (210, 319)], cube(1, 1, 1)),
+           pool.polygon([(234, 230), (246, 230), (250, 319), (230, 319)], cube(3, 3, 3))]
+    red = cube(4, 0, 0)
+    mitten = [pool.polygon([(252, 285), (300, 285), (312, 319), (246, 319)], cube(1, 3, 1)),
+              pool.polygon([(246, 272), (306, 272), (306, 290), (246, 290)], 1),
+              pool.polygon([(254, 232), (296, 232), (304, 246), (302, 272), (250, 272), (246, 246)], red),
+              pool.polygon([(250, 262), (234, 246), (240, 236), (254, 246)], red)] + ball(262, 226, 20)
+    pool.container(WEAPON, VIEW_W, VIEW_H, 0, gun)
+    pool.container(WEAPON + 1, VIEW_W, VIEW_H, 0, mitten)
+    pool.add(SHOT_POINTER, 27, struct.pack("<H", NULL))
+    pool.add(WEAPON_POINTER, 27, struct.pack("<H", WEAPON + pool.theme))
+    return [(SHOT_POINTER, 0, 0), (WEAPON_POINTER, 0, 0)]
 
 
 def build_scene(pool, hidden, shown):
     phases = [build_phase(pool, phase) for phase in range(len(PHASES))]
 
     fog = round(FOCAL_Y / 2 / FAR)
-    background = [pool.rectangle(0, 0, VIEW_W, 160, cube(1, 1, 1)), pool.rectangle(0, 160, VIEW_W, 160, cube(2, 2, 2)),
-                  pool.rectangle(0, 160 - fog, VIEW_W, 2 * fog, 0)]
+    for theme, (sky, ground) in enumerate(((cube(1, 1, 1), cube(2, 2, 2)), (cube(0, 0, 1), cube(4, 4, 5)))):
+        pool.container(BACKGROUND + theme, VIEW_W, VIEW_H, 0,
+                       [pool.rectangle(0, 0, VIEW_W, 160, sky), pool.rectangle(0, 160, VIEW_W, 160, ground),
+                        pool.rectangle(0, 160 - fog, VIEW_W, 2 * fog, 0)])
+    pool.add(BACKGROUND_POINTER, 27, struct.pack("<H", BACKGROUND + pool.theme))
     for frame in range(2):
         pointers = []
         for i in range(POINTERS):
             nearness = POINTERS - 1 - i
             value = shown[nearness] if frame == 0 and nearness < len(shown) else NULL
             pointers.append((pool.add(POINTER_BASE + POINTER_STEP * frame + i, 27, struct.pack("<H", value)), 0, 0))
-        pool.container(FRAME + frame, VIEW_W, VIEW_H, 0, background + pointers)
+        pool.container(FRAME + frame, VIEW_W, VIEW_H, 0, [(BACKGROUND_POINTER, 0, 0)] + pointers)
     pool.add(FRAME_POINTER, 27, struct.pack("<H", FRAME))
     scene = [(FRAME_POINTER, 0, 0)]
 
-    flash = [pool.polygon([(240, 165), (258, 200), (290, 195), (268, 225), (240, 250), (212, 225), (190, 195), (222, 200)],
-                          cube(5, 5, 0)),
-             pool.polygon([(240, 190), (254, 215), (240, 240), (226, 215)], 1)]
-    pool.container(FLASH, VIEW_W, VIEW_H, hidden(FLASH), flash)
-    scene += [(FLASH, 0, 0), pool.polygon([(226, 230), (254, 230), (270, 319), (210, 319)], cube(1, 1, 1)),
-              pool.polygon([(234, 230), (246, 230), (250, 319), (230, 319)], cube(3, 3, 3))]
+    scene += add_shots_and_weapons(pool)
 
     # A red bar on the side the shot came from: front, right, back, left
     for i, (x, y, w, h) in enumerate(((0, 0, VIEW_W, 28), (VIEW_W - 28, 0, 28, VIEW_H), (0, VIEW_H - 28, VIEW_W, 28), (0, 0, 28, VIEW_H))):
@@ -332,7 +395,7 @@ def add_keys(pool):
             keys[name] = object_id
         else:
             blanks.append(object_id)
-    order_6 = list(keys.values())[:6]
+    order_6 = list(keys.values())[:7]
     order_12 = [keys[name] if name else blanks.pop() for name in KEY_ORDER_12]
     for object_id, order in ((KEY_MASK, order_6), (KEY_MASK_12, order_12)):
         pool.add(object_id, 4, struct.pack(f"<BBB{len(order)}H", 7, len(order), 0, *order))
@@ -344,16 +407,16 @@ def add_macros(pool):
     def tone(activations, frequency, on_ms, off_ms):
         return struct.pack("<BBHHH", 0xA3, activations, frequency, on_ms, off_ms)
 
-    pool.macro(MACRO_INIT, [hide_show(i, 0) for i in hits + [FLASH, GAME_OVER, VICTORY]])
-    pool.macro(MACRO_FIRE_ON, [hide_show(FLASH, 1), tone(1, 220, 80, 0)])
-    pool.macro(MACRO_FIRE_OFF, [hide_show(FLASH, 0)])
+    pool.macro(MACRO_INIT, [hide_show(i, 0) for i in hits + [GAME_OVER, VICTORY]] + [set_value(SHOT_POINTER, NULL)])
+    pool.macro(MACRO_FIRE, [set_value(SHOT_POINTER, FLASH), tone(1, 220, 80, 0)])
+    pool.macro(MACRO_THROW, [set_value(SHOT_POINTER, SNOWBALL), tone(1, 520, 60, 0)])
     for i, object_id in enumerate(hits):
         pool.macro(MACRO_HIT + i, [hide_show(object_id, 1), tone(2, 740, 90, 50)])
     pool.macro(MACRO_HIT_OFF, [hide_show(i, 0) for i in hits])
 
 
-def build(shown):
-    pool = Pool()
+def build(shown, theme):
+    pool = Pool(theme)
     phases = build_scene(pool, lambda object_id: int(object_id not in shown), shown)
 
     hud = [(SCENE, 0, 0), pool.rectangle(0, 320, 480, 160, cube(0, 0, 2)), pool.rectangle(0, 320, 480, 4, cube(3, 3, 3))]
@@ -378,9 +441,11 @@ def build(shown):
 def write_header(phases):
     ids = {"DATA_MASK": DATA_MASK, "KEY_MASK": KEY_MASK, "KEY_MASK_12": KEY_MASK_12,
            "VAR_HEALTH": VAR_HEALTH, "VAR_AMMO": VAR_AMMO, "VAR_ENEMIES": VAR_ENEMIES,
-           "MACRO_INIT": MACRO_INIT, "MACRO_FIRE_ON": MACRO_FIRE_ON, "MACRO_FIRE_OFF": MACRO_FIRE_OFF,
+           "MACRO_INIT": MACRO_INIT, "MACRO_FIRE": MACRO_FIRE, "MACRO_THROW": MACRO_THROW,
            "MACRO_HIT": MACRO_HIT, "MACRO_HIT_OFF": MACRO_HIT_OFF,
            "GAME_OVER": GAME_OVER, "VICTORY": VICTORY, "FRAME_POINTER": FRAME_POINTER,
+           "FLASH": FLASH, "SNOWBALL": SNOWBALL, "SHOT_POINTER": SHOT_POINTER, "WEAPON_POINTER": WEAPON_POINTER,
+           "WEAPON": WEAPON, "BACKGROUND_POINTER": BACKGROUND_POINTER, "BACKGROUND": BACKGROUND,
            "FRAME": FRAME, "POINTER_BASE": POINTER_BASE}
     ids.update({name: KEY_MASK + code for code, (name, _) in enumerate(KEYS, 1) if name})
     ids.update({name: 600 + i for i, (name, _, _) in enumerate(AUX)})
@@ -388,12 +453,13 @@ def write_header(phases):
              "namespace ids", "{"]
     lines += [f"\tconstexpr std::uint16_t {name} = {value};" for name, value in ids.items()]
     lines += ["}", "", f"constexpr int VIEW_WIDTH = {VIEW_W};", f"constexpr int POINTERS_PER_FRAME = {POINTERS};",
+              f"constexpr int PHASES_PER_DIRECTION = {len(PHASES) // 2};",
               f"constexpr int NUMBER_OF_PICTURES = {len(pictures())};",
               f"constexpr int START_AMMO = {START_AMMO};", f"constexpr int DATA_MASK_SIZE = {MASK};",
               f"constexpr int SOFT_KEY_SIZE = {KEY};", "", "enum class SlotKind", "{", "\tFront,", "\tBack,", "\tSide,",
               "\tEnemy,", "\tDeadEnemy", "};", "", "struct Slot", "{", "\tSlotKind kind;", "\tint depth;",
               "\tint lateral;", "\tbool hasPictures; ///< The next drawings are the same wall with each of the pictures", "\tstd::uint16_t objectID;", "\tint left;", "\tint right;", "};", "",
-              "/// What can be in the view, nearest first: at rest, 1/3 and 2/3 of a step ahead, 30 and 60 degrees to the right",
+              "/// What can be in the view, nearest first, for each phase of the straight and then of the diagonal directions",
               "inline const std::vector<Slot> SLOTS[] = {"]
     for slots in phases:
         lines.append("\t{")
@@ -407,8 +473,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preview")
     parser.add_argument("--show", default="")
+    parser.add_argument("--theme", type=int, default=0)
     args = parser.parse_args()
-    pool, phases = build([int(i) for i in args.show.split(",") if i])
+    pool, phases = build([int(i) for i in args.show.split(",") if i], args.theme)
     data = b"".join(pool.objects.values())
     path = Path(args.preview) if args.preview else ROOT / "pool/wolf.iop"
     path.write_bytes(data)

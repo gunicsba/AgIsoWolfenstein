@@ -31,8 +31,11 @@ private:
 	static constexpr std::uint16_t AXIS_LOW = 16000; ///< About 25 % of 0xFAFF
 	static constexpr std::uint16_t AXIS_HIGH = 48000; ///< About 75 % of 0xFAFF
 	static constexpr std::uint32_t MOVE_REPEAT_MS = 250;
-	static constexpr std::uint32_t TURN_REPEAT_MS = 600;
+	static constexpr std::uint32_t TURN_REPEAT_MS = 350;
 	static constexpr std::uint32_t FLASH_TIME_MS = 120;
+	static constexpr std::uint32_t SNOWBALL_TIME_MS = 80; ///< For each of its three pictures
+	static constexpr int SNOWBALL_PICTURES = 3;
+	static constexpr const char *THEME_FILE = "theme.txt";
 	static constexpr std::uint32_t HIT_TIME_MS = 350;
 	static constexpr std::size_t MAX_WAITING_MOVES = 2;
 
@@ -44,8 +47,13 @@ private:
 	bool take_action(Game::Action &action);
 	void run_actions();
 	void run_move(Game::Action action);
+	void start_shot();
+	void update_shot(std::uint32_t elapsed_ms);
+	void load_theme();
+	void change_theme();
+	void send_theme();
 	void draw_changes();
-	void hide_after(std::uint32_t &timer_ms, std::uint32_t elapsed_ms, std::uint16_t macroID);
+	void update_hit(std::uint32_t elapsed_ms);
 	void show_message(std::uint16_t objectID, bool visible, bool &isShown);
 	void send_value(std::uint16_t objectID, int value, int &lastValue);
 
@@ -64,7 +72,9 @@ private:
 	int shownHealth = -1;
 	int shownAmmo = -1;
 	int shownEnemies = -1;
-	std::uint32_t flashTime_ms = 0;
+	std::uint32_t shotTime_ms = 0; ///< Until the next picture of the shot
+	int shotPicturesLeft = 0;
+	std::atomic_bool isThemeChangeRequested{ false };
 	std::uint32_t hitTime_ms = 0;
 	bool wasConnected = false;
 };

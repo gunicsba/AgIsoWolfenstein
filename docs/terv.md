@@ -6,7 +6,7 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 
 ## Miért Wolfenstein és nem Doom
 
-- A pálya csempe-rács, egy lépés egy csempe, egy fordulás 90 fok. Így véges sok falrész létezik, és mind előre feltölthető.
+- A pálya csempe-rács, egy lépés egy csempe, egy fordulás 45 fok. Így véges sok falrész létezik, és mind előre feltölthető.
 - Teljes képkockák küldése nem járható: 320×200 képpont 8 biten 64 kB, ami 250 kbit/s-on több másodperc.
 
 ## Hogyan rajzol
@@ -19,7 +19,8 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 ## Animáció
 
 - Egy lépés három kép: egyharmad, kétharmad, megérkezés.
-- Egy fordulás három kép: 30, 60 és 90 fok.
+- Egy fordulás 45 fok, két képben: 22,5 és 45 fok. Két gombnyomás a derékszög.
+- Átlós lépésnél a két szomszédos csempének is szabadnak kell lennie.
 - A hátralépés és a balra fordulás ugyanezek a képek visszafelé.
 - Álló helyzetben az ECU előre elkészíti az előrelépés első képét, így az azonnal megjelenhet.
 - A következő kép akkor jön, ha a VT visszaigazolta az előzőt, és eltelt legalább 80 ms.
@@ -28,13 +29,19 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 
 - Az AgIsoStack++ kliens minden parancs után megvárja a VT válaszát, ezért az oda-vissza utak száma számít, nem a sávszélesség.
 - Az AgIsoVirtualTerminal minden változásnál újraépíti a képernyőt, a rejtett objektumokkal együtt. Ezért vannak Object Pointerek a sok rejtett Container helyett.
-- A pool kb. 210 kB. Az első feltöltés ezért hosszabb, utána a VT a mentett változatot tölti be.
+- A pool kb. 410 kB. Az első feltöltés ezért hosszabb, utána a VT a mentett változatot tölti be.
 
 ## Falak és képek
 
 - A téglaminta minden távolságban ugyanaz.
 - A képek helyét a fal koordinátája és oldala dönti el, így egy fal mindig ugyanúgy néz ki.
-- Kép csak a játékostól balra és jobbra eső falon látszik, a szemköztin soha. Ebből látni, hogy előre vagy oldalra nézünk.
+- Arra a falra, amelyikre merőlegesen nézünk, soha nem kerül kép. Ebből látni, hogy szemben állunk vele.
+
+## Témák
+
+- Két téma van: madárijesztők puskával, vagy zöld szőrmók hógolyóval. A Mode gomb vált, a választást a `theme.txt` őrzi.
+- Minden ellenségrajz után közvetlenül a másik téma rajza következik, ezért a váltás csak eggyel nagyobb azonosító.
+- A hátteret, a fegyvert és a lövést egy-egy Object Pointer váltja. A hógolyó három képben repül el.
 
 ## Találatjelzés
 
@@ -54,7 +61,7 @@ Az AgIsoVirtualTerminal és az AgIsoStack++ kódja alapján (2026 december):
 
 ## Ismert korlátok
 
-- Az ellenség csak egyenes vonalban lő, legfeljebb 4 csempéről.
+- Az ellenség csak a nyolc irány valamelyikében lő, legfeljebb 4 csempéről.
 - Az ellenségek nem mozognak.
 - Kb. 7 csempénél távolabb minden sötét.
 - Az AUX-N hozzárendelést a játék nem jegyzi meg újraindítás után.
