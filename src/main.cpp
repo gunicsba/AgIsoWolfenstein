@@ -93,7 +93,7 @@ static void print_help()
 	             "  -h, --help                Show this help\n\n"
 	             "CAN adapters:\n";
 	CanAdapters::print();
-	std::cout << "\nExample: AgIsoWolfenstein --driver peak --interface 1" << std::endl;
+	std::cout << "\nExample: AgIsoWolfenstein --interface 192.168.1.50:30000" << std::endl;
 }
 
 static bool is_running(const Options &options)

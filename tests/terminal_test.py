@@ -51,7 +51,8 @@ SHELL = """trap : INT
 before=$(stty -g)
 "$0" "$@"
 code=$?
-[ "$before" = "$(stty -g)" ] || exit 100
+after=$(stty -g)
+[ "$before" = "$after" ] || { echo "before $before after $after"; exit 100; }
 exit $code"""
 
 
@@ -74,7 +75,7 @@ for _ in range(10):  # Held, so it is one press
     time.sleep(0.04)
 time.sleep(0.4)
 os.write(master, b"\x03")
-assert game.wait(10) == 0, "exit code %s, 100 is for changed terminal settings" % game.returncode
+assert game.wait(10) == 0, "exit code %s, 100 is for changed terminal settings: %s" % (game.returncode, output[-3:])
 assert connections, "the game didn't connect"
 
 with open(os.path.join(os.path.dirname(program), "log.txt")) as log:
