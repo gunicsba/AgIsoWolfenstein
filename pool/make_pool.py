@@ -15,32 +15,34 @@ MASK, VIEW_W, VIEW_H, KEY = 480, 480, 320, 60
 CX, CY = VIEW_W / 2, VIEW_H / 2
 
 WORKING_SET, DATA_MASK, KEY_MASK, KEY_MASK_12, SCENE = 0, 100, 200, 220, 300
-VAR_HEALTH, VAR_AMMO, VAR_ENEMIES = 400, 401, 402
+VAR_HEALTH, VAR_AMMO, VAR_ENEMIES, VAR_MINUTES, VAR_SECONDS, DATE = 400, 401, 402, 403, 404, 405
 KEYS = [("KEY_FORWARD", "Fwd"), ("KEY_BACK", "Back"), ("KEY_LEFT", "Left"), ("KEY_RIGHT", "Right"),
         ("KEY_FIRE", "FIRE"), ("KEY_NEW_GAME", "New"), ("KEY_THEME", "Mode"), ("KEY_FIRE_2", "FIRE"),
-        (None, ""), (None, ""), (None, ""), (None, "")]
-# A VT with two columns fills the right one first, so this is Left Right / Fwd Back / FIRE FIRE / - / - / Mode New
-KEY_ORDER_12 = ["KEY_RIGHT", "KEY_BACK", "KEY_FIRE", None, None, "KEY_NEW_GAME", "KEY_LEFT", "KEY_FORWARD", "KEY_FIRE_2",
-                None, None, "KEY_THEME"]
+        ("KEY_FIRE_3", "FIRE"), ("KEY_FIRE_4", "FIRE"), (None, ""), (None, "")]
+# A VT with two columns fills the right one first, so this is Left Right / Fwd Back / FIRE FIRE / FIRE FIRE / - / Mode New
+KEY_ORDER_12 = ["KEY_RIGHT", "KEY_BACK", "KEY_FIRE", "KEY_FIRE_2", None, "KEY_NEW_GAME",
+                "KEY_LEFT", "KEY_FORWARD", "KEY_FIRE_3", "KEY_FIRE_4", None, "KEY_THEME"]
 AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2)]
 # Execute Macro has one byte for the ID
 MACRO_INIT, MACRO_FIRE, MACRO_THROW, MACRO_PICK_UP, MACRO_HIT, MACRO_HIT_OFF = 1, 2, 3, 4, 10, 14
 FLASH, GAME_OVER, VICTORY, SNOWBALL, HIT = 500, 501, 502, 505, 510
 # Themes: 0 = Halloween, shooting at scarecrows, 1 = Christmas, throwing snowballs at a green grump
 SHOT_POINTER, WEAPON_POINTER, WEAPON, BACKGROUND_POINTER, BACKGROUND = 520, 521, 522, 524, 525
-START_AMMO = 60
+START_AMMO, MAX_AMMO = 60, 99
+START_ENEMIES = 9  # On the default map
+DATE_LENGTH = 16  # 2026-12-21 14:05
 
 # The view is one of two frames, so that the other can be prepared unseen. A frame is a list of object pointers,
 # the farthest first, and each points to a drawing: one wall or one enemy as seen from one place.
 FRAME_POINTER, FRAME, POINTER_BASE, POINTER_STEP, POINTERS = 310, 311, 320, 40, 40
 DRAWING_BASE = 1000
 # Where the eye is: the step in cells to the right and ahead, how much of it is done, and degrees turned right.
-# Each quarter turn has three directions, and the two slanted ones step like a knight in chess. Each direction has
-# four phases: at rest, 1/3 and 2/3 of a step ahead, and halfway to the next direction.
+# Each quarter turn has three directions, and the two slanted ones step like a knight in chess. The phases of a
+# direction are: at rest, the views on the way of a step, and halfway to the next direction.
 STEPS = ((0, 1), (1, 2), (2, 1))
 DIRECTION_DEGREES = 30
 PHASES = [phase for i, step in enumerate(STEPS) for phase in
-          [(step, done, i * DIRECTION_DEGREES) for done in (0, 1 / 3, 2 / 3)] + [(step, 0, (i + 0.5) * DIRECTION_DEGREES)]]
+          [(step, done, i * DIRECTION_DEGREES) for done in ((0, 1 / 3, 2 / 3) if i == 0 else (0, 1 / 4, 1 / 2, 3 / 4))] + [(step, 0, (i + 0.5) * DIRECTION_DEGREES)]]
 SPRITE_SCALE = 1.07  # From one size of a sprite to the next
 FAR = 6.8  # Walls that start farther away are not drawn
 PICTURE_FAR = 5
@@ -121,8 +123,18 @@ class Pool:
         body = struct.pack("<HHBHBHBH", w, h, 0, font, 1, NULL, justification, len(data)) + data + b"\0"
         return (self.share(11, body), x, y)
 
-    def number(self, x, y, w, h, variable, font):
-        body = struct.pack("<HHBHBHIifBBBB", w, h, 0, font, 1, variable, 0, 0, 1.0, 0, 0, 0, 0)
+    def linear_bar(self, x, y, w, h, variable, most, colour, horizontal):
+        options = 0x01 | 0x20 | (0x10 if horizontal else 0)  # Border, grows to the right or up
+        body = struct.pack("<HHBBBBHHHHHHB", w, h, colour, 1, options, 0, 0, most, variable, 0, NULL, 0, 0)
+        return (self.share(18, body), x, y)
+
+    def arched_bar(self, x, y, w, h, variable, most, colour, thickness):
+        """A half circle that fills clockwise from the left."""
+        body = struct.pack("<HHBBBBBHHHHHHHB", w, h, colour, 1, 0x11, 0, 90, thickness, 0, most, variable, 0, NULL, 0, 0)
+        return (self.share(19, body), x, y)
+
+    def number(self, x, y, w, h, variable, font, options=1):
+        body = struct.pack("<HHBHBHIifBBBB", w, h, 0, font, options, variable, 0, 0, 1.0, 0, 0, 0, 0)
         return (self.add(self.new_id(), 12, body), x, y)
 
     def container(self, object_id, w, h, hidden, children):
@@ -411,7 +423,7 @@ def build_scene(pool, hidden, shown):
         scene.append((HIT + i, 0, 0))
     for object_id, message, colour in ((GAME_OVER, "GAME OVER", 12), (VICTORY, "FIELD CLEARED", 10)):
         pool.container(object_id, VIEW_W, VIEW_H, hidden(object_id),
-                       [pool.rectangle(80, 100, 320, 70, 0), pool.text(80, 118, 320, 32, message, pool.font(colour, 7), 1)])
+                       [pool.rectangle(60, 90, 360, 90, 0), pool.text(60, 102, 360, 32, message, pool.font(colour, 6), 1)] + play_time(pool, 160, 144))
         scene.append((object_id, 0, 0))
     pool.container(SCENE, VIEW_W, VIEW_H, 0, scene)
     return phases
@@ -421,7 +433,7 @@ def add_keys(pool):
     keys = {}
     blanks = []
     for code, (name, label) in enumerate(KEYS, 1):
-        children = [pool.text(0, 18, KEY, 24, label, pool.font(0, 3), 1)] if label else []
+        children = key_designator(pool, label) if label else []
         object_id = pool.add(KEY_MASK + code, 5, struct.pack("<BBBB", 7, code, len(children), 0) + children_bytes(children))
         if name:
             keys[name] = object_id
@@ -448,24 +460,56 @@ def add_macros(pool):
     pool.macro(MACRO_HIT_OFF, [hide_show(i, 0) for i in hits])
 
 
+def play_time(pool, x, y):
+    font = pool.font(1, 5)
+    return [pool.text(x, y + 4, 64, 16, "TIME", pool.font(cube(3, 3, 3), 4)), pool.number(x + 76, y, 34, 24, VAR_MINUTES, font, 3),
+            pool.text(x + 109, y, 16, 24, ":", font), pool.number(x + 125, y, 34, 24, VAR_SECONDS, font, 3)]
+
+
+def add_hud(pool):
+    """The data mask: the scene and the instruments below it."""
+    for variable, value in ((VAR_HEALTH, 100), (VAR_AMMO, START_AMMO), (VAR_ENEMIES, START_ENEMIES), (VAR_MINUTES, 0), (VAR_SECONDS, 0)):
+        pool.add(variable, 21, struct.pack("<I", value))
+    label, digits = pool.font(cube(3, 3, 3), 4), pool.font(1, 7)
+    date = " " * DATE_LENGTH
+    pool.add(DATE, 11, struct.pack("<HHBHBHBH", 200, 16, 0, pool.font(cube(4, 4, 4), 3), 1, NULL, 0, len(date)) + date.encode() + b"\0")
+    hud = [(SCENE, 0, 0), pool.rectangle(0, 320, 480, 160, cube(0, 0, 2)), pool.rectangle(0, 320, 480, 4, cube(3, 3, 3)),
+           pool.text(12, 334, 100, 16, "HEALTH", label), pool.number(12, 374, 100, 32, VAR_HEALTH, digits),
+           pool.linear_bar(118, 334, 22, 90, VAR_HEALTH, 100, cube(5, 1, 0), False),
+           pool.arched_bar(160, 356, 140, 136, VAR_AMMO, MAX_AMMO, cube(5, 4, 0), 18),
+           pool.text(160, 334, 140, 16, "AMMO", label, 1), pool.number(198, 390, 64, 32, VAR_AMMO, digits),
+           pool.text(326, 334, 140, 16, "ENEMIES", label), pool.number(326, 362, 64, 32, VAR_ENEMIES, digits),
+           pool.linear_bar(326, 404, 140, 20, VAR_ENEMIES, START_ENEMIES, cube(1, 4, 0), True),
+           pool.rectangle(0, 434, 480, 46, cube(0, 0, 1)), (DATE, 12, 450)] + play_time(pool, 306, 446)
+    pool.add(DATA_MASK, 1, struct.pack("<BHBB", 0, KEY_MASK_12, len(hud), 0) + children_bytes(hud))
+
+
+def key_designator(pool, label):
+    """A picture with its name below."""
+    dark, red = cube(0, 0, 3), cube(4, 0, 0)
+    up = [((30, 4), (48, 22), (12, 22)), ((23, 21), (37, 21), (37, 40), (23, 40))]
+    left = [((6, 18), (24, 4), (24, 32)), ((23, 11), (50, 11), (50, 25), (23, 25)), ((37, 24), (50, 24), (50, 40), (37, 40))]
+    shapes = {"Fwd": [(points, dark) for points in up], "Back": [([(x, 44 - y) for x, y in points], dark) for points in up],
+              "Left": [(points, dark) for points in left], "Right": [([(60 - x, y) for x, y in points], dark) for points in left],
+              "FIRE": [(disc(30, 22, 19), red), (disc(30, 22, 13), 1), (disc(30, 22, 7), red)],
+              "Mode": [(disc(18, 23, 14), cube(5, 2, 0)), (box(16, 4, 20, 11), cube(1, 3, 0)), (disc(43, 23, 14), cube(1, 2, 4)), (disc(42, 22, 11), 1)],
+              "New": [(((18, 6), (46, 23), (18, 40)), cube(0, 3, 0))],
+              "Move": [(((30, 2), (44, 16), (16, 16)), dark), (((16, 28), (44, 28), (30, 42)), dark)],
+              "Turn": [(((4, 22), (20, 8), (20, 36)), dark), (((40, 8), (56, 22), (40, 36)), dark)]}
+    return [pool.polygon(points, colour, False) for points, colour in shapes[label]] + [pool.text(0, 46, KEY, 12, label, pool.font(0, 2), 1)]
+
+
 def build(shown, theme):
     pool = Pool(theme)
     phases = build_scene(pool, lambda object_id: int(object_id not in shown), shown)
 
-    hud = [(SCENE, 0, 0), pool.rectangle(0, 320, 480, 160, cube(0, 0, 2)), pool.rectangle(0, 320, 480, 4, cube(3, 3, 3))]
-    for i, (label, variable, value) in enumerate((("HEALTH", VAR_HEALTH, 100), ("AMMO", VAR_AMMO, START_AMMO),
-                                                  ("ENEMIES", VAR_ENEMIES, 0))):
-        pool.add(variable, 21, struct.pack("<I", value))
-        hud += [pool.text(20 + 155 * i, 345, 140, 24, label, pool.font(cube(3, 3, 3), 4)),
-                pool.number(20 + 155 * i, 385, 140, 48, variable, pool.font(1, 8))]
-
+    add_hud(pool)
     add_keys(pool)
     for i, (_, label, function_type) in enumerate(AUX):
-        child = pool.text(0, 18, KEY, 24, label, pool.font(0, 3), 1)
-        pool.add(600 + i, 31, struct.pack("<BBB", 7, function_type, 1) + children_bytes([child]))
+        children = key_designator(pool, label)
+        pool.add(600 + i, 31, struct.pack("<BBB", 7, function_type, len(children)) + children_bytes(children))
     add_macros(pool)
 
-    pool.add(DATA_MASK, 1, struct.pack("<BHBB", 0, KEY_MASK_12, len(hud), 0) + children_bytes(hud))
     icon = [pool.text(0, 18, KEY, 24, "WOLF", pool.font(12, 3), 1)]
     pool.add(WORKING_SET, 0, struct.pack("<BBHBBB", 0, 1, DATA_MASK, len(icon), 0, 1) + children_bytes(icon) + b"en")
     return pool, phases
@@ -474,6 +518,7 @@ def build(shown, theme):
 def write_header(phases):
     ids = {"DATA_MASK": DATA_MASK, "KEY_MASK": KEY_MASK, "KEY_MASK_12": KEY_MASK_12,
            "VAR_HEALTH": VAR_HEALTH, "VAR_AMMO": VAR_AMMO, "VAR_ENEMIES": VAR_ENEMIES,
+           "VAR_MINUTES": VAR_MINUTES, "VAR_SECONDS": VAR_SECONDS, "DATE": DATE,
            "MACRO_INIT": MACRO_INIT, "MACRO_FIRE": MACRO_FIRE, "MACRO_THROW": MACRO_THROW, "MACRO_PICK_UP": MACRO_PICK_UP,
            "MACRO_HIT": MACRO_HIT, "MACRO_HIT_OFF": MACRO_HIT_OFF,
            "GAME_OVER": GAME_OVER, "VICTORY": VICTORY, "FRAME_POINTER": FRAME_POINTER,
@@ -486,7 +531,9 @@ def write_header(phases):
              "namespace ids", "{"]
     lines += [f"\tconstexpr std::uint16_t {name} = {value};" for name, value in ids.items()]
     lines += ["}", "", f"constexpr int VIEW_WIDTH = {VIEW_W};", f"constexpr int POINTERS_PER_FRAME = {POINTERS};",
-              f"constexpr int PHASES_PER_DIRECTION = {len(PHASES) // len(STEPS)};",
+              f"constexpr int FIRST_PHASE[] = {{ {', '.join(str(PHASES.index((step, 0, i * DIRECTION_DEGREES))) for i, step in enumerate(STEPS))} }};",
+              f"constexpr int STEP_VIEWS[] = {{ {', '.join(str(sum(p[0] == step and p[1] > 0 for p in PHASES)) for step in STEPS)} }};",
+              f"constexpr int START_ENEMIES = {START_ENEMIES};", f"constexpr int MAX_AMMO = {MAX_AMMO};",
               f"constexpr int NUMBER_OF_PICTURES = {len(pictures())};",
               f"constexpr int START_AMMO = {START_AMMO};", f"constexpr int DATA_MASK_SIZE = {MASK};",
               f"constexpr int SOFT_KEY_SIZE = {KEY};", "", "enum class SlotKind", "{", "\tFront,", "\tBack,", "\tSide,",

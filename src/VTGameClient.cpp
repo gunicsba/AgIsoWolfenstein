@@ -2,6 +2,8 @@
 #include "ObjectIDs.hpp"
 
 #include <algorithm>
+#include <array>
+#include <ctime>
 #include <fstream>
 
 using isobus::VirtualTerminalClient;
@@ -36,6 +38,8 @@ void VTGameClient::on_key(const VirtualTerminalClient::VTKeyEvent &event)
 			break;
 		case ids::KEY_FIRE:
 		case ids::KEY_FIRE_2:
+		case ids::KEY_FIRE_3:
+		case ids::KEY_FIRE_4:
 			queue_action(Game::Action::Fire);
 			break;
 		case ids::KEY_THEME:
@@ -168,7 +172,8 @@ void VTGameClient::start()
 	lastView.clear();
 	isNextStepPrepared = false;
 	isGameOverShown = isVictoryShown = false;
-	shownHealth = shownAmmo = shownEnemies = -1;
+	shownHealth = shownAmmo = shownEnemies = shownMinutes = shownSeconds = -1;
+	shownDate.clear();
 	hitTime_ms = 0;
 	shotPicturesLeft = 0;
 }
@@ -277,36 +282,39 @@ void VTGameClient::run_move(Game::Action action)
 	const bool isFullStep = Game::Step::Full == game.get_last_step();
 	const bool hasTurned = before.get_direction() != game.get_direction();
 
+	// A slanted step is 2.2 times as long, so with this it goes about as fast as a straight one
+	const std::uint32_t time_ms = (isFullStep && game.is_slanted()) ? SLANTED_STEP_TIME_MS : STEP_TIME_MS;
+
 	// Going back or left is going forward or right from the new place, played in reverse
+	std::vector<SceneRenderer::View> views;
 	if (isFullStep && (Game::Action::Forward == action))
 	{
-		renderer.show(before.get_view(Game::Phase::OneThirdAhead));
-		renderer.show(before.get_view(Game::Phase::TwoThirdsAhead));
+		views = before.get_step_views();
 	}
 	else if (isFullStep && (Game::Action::Back == action))
 	{
-		renderer.show(game.get_view(Game::Phase::TwoThirdsAhead));
-		renderer.show(game.get_view(Game::Phase::OneThirdAhead));
+		views = game.get_step_views();
+		std::reverse(views.begin(), views.end());
 	}
-	else if (hasTurned && (Game::Action::TurnRight == action))
+	else if (hasTurned)
 	{
-		renderer.show(before.get_view(Game::Phase::TurningRight));
+		views.push_back((Game::Action::TurnRight == action) ? before.get_turning_view() : game.get_turning_view());
 	}
-	else if (hasTurned && (Game::Action::TurnLeft == action))
+	for (const auto &view : views)
 	{
-		renderer.show(game.get_view(Game::Phase::TurningRight));
+		renderer.show(view, time_ms);
 	}
 	if (hasStepped || hasTurned)
 	{
-		lastView = game.get_view(Game::Phase::Rest);
-		renderer.show(lastView);
+		lastView = game.get_view();
+		renderer.show(lastView, time_ms);
 		isNextStepPrepared = false;
 	}
 }
 
 void VTGameClient::draw_changes()
 {
-	const auto view = game.get_view(Game::Phase::Rest);
+	const auto view = game.get_view();
 
 	if (view != lastView)
 	{
@@ -317,7 +325,7 @@ void VTGameClient::draw_changes()
 	else if (!isNextStepPrepared && renderer.get_is_idle())
 	{
 		// Walking on is the most likely next move
-		renderer.prepare(game.get_view(Game::Phase::OneThirdAhead));
+		renderer.prepare(game.get_step_views().front());
 		isNextStepPrepared = true;
 	}
 
@@ -326,6 +334,9 @@ void VTGameClient::draw_changes()
 	send_value(ids::VAR_HEALTH, game.get_health(), shownHealth);
 	send_value(ids::VAR_AMMO, game.get_ammo(), shownAmmo);
 	send_value(ids::VAR_ENEMIES, game.get_enemies_alive(), shownEnemies);
+	send_value(ids::VAR_MINUTES, static_cast<int>(game.get_play_time_ms() / 60000U % 100U), shownMinutes);
+	send_value(ids::VAR_SECONDS, static_cast<int>(game.get_play_time_ms() / 1000U % 60U), shownSeconds);
+	send_date();
 }
 
 void VTGameClient::show_message(std::uint16_t objectID, bool visible, bool &isShown)
@@ -334,6 +345,19 @@ void VTGameClient::show_message(std::uint16_t objectID, bool visible, bool &isSh
 	{
 		vt->send_hide_show_object(objectID, visible ? VirtualTerminalClient::HideShowObjectCommand::ShowObject : VirtualTerminalClient::HideShowObjectCommand::HideObject);
 		isShown = visible;
+	}
+}
+
+void VTGameClient::send_date()
+{
+	const std::time_t now = std::time(nullptr);
+	std::array<char, 17> date = {}; // As long as the string in the object pool, and the terminator
+
+	std::strftime(date.data(), date.size(), "%Y-%m-%d %H:%M", std::localtime(&now));
+	if (shownDate != date.data())
+	{
+		shownDate = date.data();
+		vt->send_change_string_value(ids::DATE, shownDate);
 	}
 }
 

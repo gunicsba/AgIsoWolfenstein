@@ -1,11 +1,32 @@
 cmake_minimum_required(VERSION 3.16)
-project(AgIsoWolfenstein LANGUAGES CXX)
+project(
+  AgIsoWolfenstein
+  VERSION 0.1.0
+  LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# So that the program runs without the Visual C++ Redistributable
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 if(NOT CAN_DRIVER)
   set(CAN_DRIVER "ProemionCANlink")
+  if(MSVC)
+    list(
+      APPEND
+      CAN_DRIVER
+      "WindowsPCANBasic"
+      "WindowsCandleLight"
+      "WindowsKvaserCANlib"
+      "WindowsInnoMakerUSB2CAN"
+      "TouCAN"
+      "SYS_TEC"
+      "CANsub")
+  elseif(APPLE)
+    list(APPEND CAN_DRIVER "MacCANPCAN")
+  elseif(UNIX)
+    list(APPEND CAN_DRIVER "SocketCAN")
+  endif()
 endif()
 
 # The commit AgIsoVirtualTerminal uses, with the CANlink driver in it
@@ -19,13 +40,22 @@ find_package(Threads REQUIRED)
 
 add_executable(
   AgIsoWolfenstein
-  src/main.cpp src/Game.cpp src/SceneRenderer.cpp src/VTGameClient.cpp
-  ${can_stack_SOURCE_DIR}/examples/common/create_can_driver.cpp)
+  src/main.cpp src/CanAdapters.cpp src/Game.cpp src/SceneRenderer.cpp
+  src/VTGameClient.cpp src/VectorCanPlugin.cpp)
 target_include_directories(AgIsoWolfenstein
                            PRIVATE ${can_stack_SOURCE_DIR}/examples/common)
 target_link_libraries(
   AgIsoWolfenstein PRIVATE isobus::Isobus isobus::HardwareIntegration
                             isobus::Utility Threads::Threads)
+target_compile_definitions(AgIsoWolfenstein
+                           PRIVATE GAME_VERSION="${PROJECT_VERSION}")
+if(MSVC)
+  # So that the game starts without the drivers of adapters that aren't there
+  target_link_libraries(AgIsoWolfenstein PRIVATE delayimp)
+  target_link_options(
+    AgIsoWolfenstein PRIVATE /DELAYLOAD:PCANBasic.dll /DELAYLOAD:canal.dll
+    /DELAYLOAD:USBCAN64.dll /DELAYLOAD:InnoMakerUsb2CanLib.dll)
+endif()
 add_custom_command(
   TARGET AgIsoWolfenstein
   POST_BUILD

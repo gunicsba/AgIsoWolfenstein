@@ -17,16 +17,16 @@ void SceneRenderer::reset()
 	{
 		frame.fill(isobus::NULL_OBJECT_ID);
 	}
-	views.clear();
+	frames.clear();
 	shownFrame = 0;
 	isPrepared = false;
 	isSwapping = false;
 	swapTime_ms = 0;
 }
 
-void SceneRenderer::show(const View &view)
+void SceneRenderer::show(const View &view, std::uint32_t time_ms)
 {
-	views.push_back(view);
+	frames.push_back({ view, time_ms });
 }
 
 void SceneRenderer::prepare(const View &view)
@@ -54,29 +54,29 @@ void SceneRenderer::update(std::uint32_t elapsed_ms)
 	{
 		isSwapping = false;
 	}
-	if (isSwapping || views.empty())
+	if (isSwapping || frames.empty())
 	{
 		return;
 	}
 	if (!isPrepared)
 	{
-		prepare(views.front());
+		prepare(frames.front().view);
 		isPrepared = true;
 	}
-	if (swapTime_ms >= MIN_FRAME_TIME_MS)
+	if (swapTime_ms >= frames.front().time_ms)
 	{
 		shownFrame = 1 - shownFrame;
 		isSwapping = true;
 		swapTime_ms = 0;
 		vt->send_change_numeric_value(ids::FRAME_POINTER, static_cast<std::uint32_t>(ids::FRAME + shownFrame));
-		views.pop_front();
+		frames.pop_front();
 		isPrepared = false;
 	}
 }
 
 bool SceneRenderer::get_is_idle() const
 {
-	return views.empty() && !isSwapping;
+	return frames.empty() && !isSwapping;
 }
 
 void SceneRenderer::process_vt_message(const isobus::CANMessage &message, void *parent)

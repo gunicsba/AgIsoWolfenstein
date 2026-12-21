@@ -51,6 +51,8 @@ void Game::restart()
 {
 	enemies.clear();
 	items.clear();
+	hasStarted = false;
+	playTime_ms = 0;
 	health = START_HEALTH;
 	ammo = START_AMMO;
 	direction = 0;
@@ -86,6 +88,7 @@ bool Game::act(Action action)
 	}
 	else if (State::Playing == get_state())
 	{
+		hasStarted = true;
 		switch (action)
 		{
 			case Action::Forward:
@@ -161,7 +164,7 @@ void Game::pick_up()
 		int &supply = item.isFood ? ammo : health;
 		const int most = item.isFood ? MAX_AMMO : START_HEALTH;
 
-		if ((item.x == playerX) && (item.y == playerY) && !item.isTaken && (supply < most))
+		if ((item.x == playerX) && (item.y == playerY) && !item.isTaken && (supply <= ENOUGH_SUPPLY))
 		{
 			supply = std::min(most, supply + (item.isFood ? FOOD_AMMO : DRINK_HEALTH));
 			item.isTaken = true;
@@ -214,6 +217,7 @@ int Game::tick(std::uint32_t elapsed_ms)
 	{
 		return hitSide;
 	}
+	playTime_ms += hasStarted ? elapsed_ms : 0;
 	for (auto &enemy : enemies)
 	{
 		const bool canShoot = (enemy.health > 0) && (get_distance(enemy.x, enemy.y) <= ENEMY_RANGE) && can_see(enemy.x, enemy.y);
@@ -255,14 +259,44 @@ double Game::get_distance(int x, int y) const
 	return std::hypot(x - playerX, y - playerY);
 }
 
-std::vector<std::uint16_t> Game::get_view(Phase phase) const
+std::vector<std::uint16_t> Game::get_view() const
+{
+	return get_phase_view(0);
+}
+
+std::vector<std::vector<std::uint16_t>> Game::get_step_views() const
+{
+	std::vector<std::vector<std::uint16_t>> views;
+	for (int i = 1; i <= STEP_VIEWS[direction % DIRECTIONS_PER_QUARTER]; i++)
+	{
+		views.push_back(get_phase_view(i));
+	}
+	return views;
+}
+
+std::vector<std::uint16_t> Game::get_turning_view() const
+{
+	return get_phase_view(STEP_VIEWS[direction % DIRECTIONS_PER_QUARTER] + 1);
+}
+
+bool Game::is_slanted() const
+{
+	return 0 != (direction % DIRECTIONS_PER_QUARTER);
+}
+
+std::uint32_t Game::get_play_time_ms() const
+{
+	return playTime_ms;
+}
+
+std::vector<std::uint16_t> Game::get_phase_view(int phase) const
 {
 	std::vector<std::uint16_t> view;
 	std::array<bool, VIEW_WIDTH> covered = {};
 	// The slanted directions are drawn as the straight one to their left, turned to the right
 	const int ahead = direction / DIRECTIONS_PER_QUARTER;
 	const int right = (ahead + 1) % 4;
-	const int phaseIndex = static_cast<int>(phase) + (direction % DIRECTIONS_PER_QUARTER) * PHASES_PER_DIRECTION;
+	const int phaseIndex = FIRST_PHASE[direction % DIRECTIONS_PER_QUARTER] + phase;
 
 	// Every wall reaches higher than the ones behind it, so a covered column hides all that follow
 	for (const auto &slot : SLOTS[phaseIndex])

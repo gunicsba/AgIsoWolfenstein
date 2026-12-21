@@ -27,15 +27,6 @@ public:
 		Snowballs
 	};
 
-	/// @brief Where the player looks from, in the order of SLOTS
-	enum class Phase
-	{
-		Rest,
-		OneThirdAhead,
-		TwoThirdsAhead,
-		TurningRight ///< Halfway to the next direction
-	};
-
 	enum class Step
 	{
 		None,
@@ -61,8 +52,13 @@ public:
 	/// @returns The side the player is hit from: 0 = front, 1 = right, 2 = back, 3 = left, or -1 if not hit
 	int tick(std::uint32_t elapsed_ms);
 
-	/// @brief The drawings that make up the view, nearest first
-	std::vector<std::uint16_t> get_view(Phase phase) const;
+	/// @brief The drawings that make up the view of the player, nearest first
+	std::vector<std::uint16_t> get_view() const;
+	/// @brief The views on the way of a step ahead
+	std::vector<std::vector<std::uint16_t>> get_step_views() const;
+	/// @brief The view halfway to the next direction
+	std::vector<std::uint16_t> get_turning_view() const;
+	bool is_slanted() const;
 
 	/// @param[in] newDirection In steps of 30 degrees, 0 = north, 3 = east
 	void place_player(int x, int y, int newDirection);
@@ -84,6 +80,8 @@ public:
 	int get_x() const;
 	int get_y() const;
 	int get_direction() const;
+	/// @brief The time since the first action, until the game ends
+	std::uint32_t get_play_time_ms() const;
 
 private:
 	struct Enemy
@@ -110,13 +108,14 @@ private:
 	static constexpr int ENEMY_DAMAGE = 8;
 	static constexpr int DRINK_HEALTH = 30;
 	static constexpr int FOOD_AMMO = 15;
-	static constexpr int MAX_AMMO = 99;
+	static constexpr int ENOUGH_SUPPLY = 90; ///< Above this, food and drinks are left for later
 	static constexpr double ENEMY_RANGE = 4.5;
 	static constexpr double PLAYER_RANGE = 7.0;
 	static constexpr double AIM_TOLERANCE_DEGREES = 16.0; ///< More than half a turn, so that every enemy can be aimed at
 	static constexpr double AIM_TOLERANCE_CELLS = 0.5; ///< For enemies that are close
 	static constexpr std::uint32_t ENEMY_AIM_TIME_MS = 2000;
 
+	std::vector<std::uint16_t> get_phase_view(int phase) const;
 	void restart();
 	void move(int sign);
 	bool enter(int x, int y) const;
@@ -136,6 +135,8 @@ private:
 	std::vector<Item> items;
 	Step lastStep = Step::None;
 	bool hasPickedUp = false;
+	bool hasStarted = false;
+	std::uint32_t playTime_ms = 0;
 	Theme theme = Theme::Scarecrows;
 	int playerX = 1;
 	int playerY = 1;

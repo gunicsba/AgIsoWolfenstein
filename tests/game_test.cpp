@@ -19,7 +19,7 @@ static void check(bool condition, const char *what)
 
 static bool is_drawn(const Game &game, SlotKind kind, int depth)
 {
-	const auto view = game.get_view(Game::Phase::Rest);
+	const auto view = game.get_view();
 	for (const auto &slot : SLOTS[0])
 	{
 		if ((slot.kind == kind) && (slot.depth == depth) && (0 == slot.lateral))
@@ -55,9 +55,9 @@ static void test_rules()
 	check(START_AMMO - 2 == game.get_ammo(), "each shot costs ammo");
 	check(is_drawn(game, SlotKind::DeadEnemy, 2), "the dead enemy is drawn");
 
-	const auto scarecrows = game.get_view(Game::Phase::Rest);
+	const auto scarecrows = game.get_view();
 	game.set_theme(Game::Theme::Snowballs);
-	check(scarecrows != game.get_view(Game::Phase::Rest), "the theme changes the enemies");
+	check(scarecrows != game.get_view(), "the theme changes the enemies");
 
 	game.act(Game::Action::NewGame);
 	check((1 == game.get_enemies_alive()) && (100 == game.get_health()) && (3 == game.get_y()), "new game resets");
@@ -138,6 +138,11 @@ static void test_supplies()
 	game.act(Game::Action::Forward);
 	check(!game.take_pickup_event(), "a drink stays if the health is full");
 	game.tick(2000);
+	check((92 == game.get_health()) && (2000 == game.get_play_time_ms()), "time passes");
+	game.act(Game::Action::Back);
+	game.act(Game::Action::Forward);
+	check(!game.take_pickup_event(), "a drink stays above 90");
+	game.tick(2000);
 	game.act(Game::Action::Back);
 	game.act(Game::Action::Forward);
 	check(game.take_pickup_event() && (100 == game.get_health()), "a drink heals");
@@ -157,13 +162,18 @@ static void test_view_sizes()
 	{
 		for (int x = 0; x < 24; x++)
 		{
-			for (int i = 0; !game.is_wall(x, y) && (i < 12 * 4); i++)
+			for (int direction = 0; !game.is_wall(x, y) && (direction < 12); direction++)
 			{
-				game.place_player(x, y, i / 4);
-				const auto size = game.get_view(static_cast<Game::Phase>(i % 4)).size();
-				total += size;
-				views++;
-				largest = std::max(largest, size);
+				game.place_player(x, y, direction);
+				auto placeViews = game.get_step_views();
+				placeViews.push_back(game.get_view());
+				placeViews.push_back(game.get_turning_view());
+				for (const auto &view : placeViews)
+				{
+					total += view.size();
+					views++;
+					largest = std::max(largest, view.size());
+				}
 			}
 		}
 	}
@@ -171,7 +181,8 @@ static void test_view_sizes()
 	std::cout << "Drawings per view: average " << (static_cast<double>(total) / views) << ", largest " << largest << std::endl;
 }
 
-/// "game_test x y direction phase [snow]" prints the drawings in the view for make_pool.py --show
+/// "game_test x y direction phase [snow]" prints the drawings in the view for make_pool.py --show.
+/// Phase 0 is at rest, then come the views of a step, and the last one is halfway to the next direction.
 int main(int argc, char **argv)
 {
 	if (argc >= 5)
@@ -179,12 +190,16 @@ int main(int argc, char **argv)
 		Game game;
 		game.place_player(std::atoi(argv[1]), std::atoi(argv[2]), std::atoi(argv[3]));
 		game.set_theme((6 == argc) ? Game::Theme::Snowballs : Game::Theme::Scarecrows);
-		for (const auto id : game.get_view(static_cast<Game::Phase>(std::atoi(argv[4]))))
+		auto views = game.get_step_views();
+		views.insert(views.begin(), game.get_view());
+		views.push_back(game.get_turning_view());
+		for (const auto id : views.at(std::atoi(argv[4])))
 		{
 			std::cout << id << ",";
 		}
 		return 0;
 	}
+	check(START_ENEMIES == Game().get_enemies_alive(), "the bar graph has to fit the enemies on the map");
 	test_rules();
 	test_slanted_directions();
 	test_every_enemy_can_be_hit();

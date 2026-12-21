@@ -1,9 +1,8 @@
+#include "CanAdapters.hpp"
 #include "ObjectIDs.hpp"
 #include "VTGameClient.hpp"
 
-#include "can_arguments_parser.hpp"
 #include "console_logger.cpp"
-#include "create_can_driver.hpp"
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/isobus/can_network_manager.hpp"
 #include "isobus/utility/iop_file_interface.hpp"
@@ -22,13 +21,74 @@ static void signal_handler(int)
 	running = false;
 }
 
-static bool has_argument(int argc, char **argv, const std::string &name)
+struct Options
 {
-	return std::find(argv + 1, argv + argc, name) != (argv + argc);
+	std::string driver = "proemion";
+	std::string interfaceName;
+	bool useVector = false;
+	bool showHelp = false;
+	bool isValid = true;
+};
+
+static Options parse_arguments(int argc, char **argv)
+{
+	Options options;
+
+	for (int i = 1; i < argc; i++)
+	{
+		const std::string argument = argv[i];
+		const bool hasValue = (i + 1) < argc;
+
+		if (("--help" == argument) || ("-h" == argument))
+		{
+			options.showHelp = true;
+		}
+		else if ("--vector" == argument)
+		{
+			options.useVector = true;
+		}
+		else if ((("--driver" == argument) || ("-d" == argument)) && hasValue)
+		{
+			options.driver = argv[++i];
+		}
+		else if ((("--interface" == argument) || ("-i" == argument)) && hasValue)
+		{
+			options.interfaceName = argv[++i];
+		}
+		else
+		{
+			std::cerr << "Unknown or incomplete option: " << argument << "\n\n";
+			options.isValid = false;
+		}
+	}
+	if (options.interfaceName.empty() && ("proemion" == options.driver))
+	{
+		options.interfaceName = "localhost:30006";
+	}
+	return options;
+}
+
+static void print_help()
+{
+	std::cout << "AgIsoWolfenstein " GAME_VERSION ", a Wolfenstein-style game on an ISOBUS Virtual Terminal\n\n"
+	             "Usage: AgIsoWolfenstein [options]\n\n"
+	             "  -d, --driver <name>       CAN adapter, proemion if not given\n"
+	             "  -i, --interface <which>   Address or number of the adapter, localhost:30006 for proemion if not given\n"
+	             "      --vector              Upload the object pool as a std::vector, to test AgIsoStack++ issue 1093\n"
+	             "  -h, --help                Show this help\n\n"
+	             "CAN adapters:\n";
+	CanAdapters::print();
+	std::cout << "\nExample: AgIsoWolfenstein --driver peak --interface 1" << std::endl;
 }
 
 int main(int argc, char **argv)
 {
+	const auto options = parse_arguments(argc, argv);
+	if (options.showHelp || !options.isValid)
+	{
+		print_help();
+		return options.isValid ? 0 : 1;
+	}
 	std::signal(SIGINT, signal_handler);
 
 	auto pool = isobus::IOPFileInterface::read_iop_file("wolf.iop");
@@ -38,19 +98,9 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
-	auto canParameters = CanParametersParser(argc, argv).parameters();
-	if (canParameters.driver.empty())
-	{
-		canParameters.driver = "proemion";
-	}
-	if (canParameters.interface.empty() && ("proemion" == canParameters.driver))
-	{
-		canParameters.interface = "localhost:30006";
-	}
-	const auto canDriver = CANDriverFactory::create(canParameters.interface, canParameters.driver);
+	const auto canDriver = CanAdapters::create(options.driver, options.interfaceName);
 	if (nullptr == canDriver)
 	{
-		std::cerr << "This build has no CAN driver named " << canParameters.driver << std::endl;
 		return 2;
 	}
 
@@ -60,7 +110,7 @@ int main(int argc, char **argv)
 	isobus::CANHardwareInterface::assign_can_channel_frame_handler(0, canDriver);
 	if (!isobus::CANHardwareInterface::start() || !canDriver->get_is_valid())
 	{
-		std::cerr << "Failed to open " << canParameters.driver << " " << canParameters.interface << std::endl;
+		std::cerr << "Failed to open " << options.driver << " " << options.interfaceName << std::endl;
 		return 3;
 	}
 
@@ -77,7 +127,7 @@ int main(int argc, char **argv)
 
 	auto vt = std::make_shared<isobus::VirtualTerminalClient>(partnerVT, internalECU);
 	const auto version = isobus::IOPFileInterface::hash_object_pool_to_version(pool);
-	if (has_argument(argc, argv, "--vector"))
+	if (options.useVector)
 	{
 		// The client doesn't upload a pool given like this: https://github.com/Open-Agriculture/AgIsoStack-plus-plus/issues/1093
 		vt->set_object_pool(0, &pool, version);

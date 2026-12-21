@@ -24,7 +24,8 @@ public:
 	void reset();
 
 	/// @brief Adds a view to the ones to show
-	void show(const View &view);
+	/// @param[in] time_ms How long the view before it stays at least
+	void show(const View &view, std::uint32_t time_ms = DEFAULT_TIME_MS);
 
 	/// @brief Prepares the view that probably comes next
 	void prepare(const View &view);
@@ -35,16 +36,22 @@ public:
 	bool get_is_idle() const;
 
 private:
-	static constexpr std::uint32_t MIN_FRAME_TIME_MS = 60;
+	struct Frame
+	{
+		View view;
+		std::uint32_t time_ms;
+	};
+
+	static constexpr std::uint32_t DEFAULT_TIME_MS = 60;
 	static constexpr std::uint32_t RESPONSE_TIMEOUT_MS = 2000;
 
 	static void process_vt_message(const isobus::CANMessage &message, void *parent);
 
 	std::shared_ptr<isobus::VirtualTerminalClient> vt;
 	std::array<std::array<std::uint16_t, POINTERS_PER_FRAME>, 2> pointers;
-	std::deque<View> views;
+	std::deque<Frame> frames;
 	int shownFrame = 0;
-	bool isPrepared = false; ///< The first of the views is in the hidden frame
+	bool isPrepared = false; ///< The first of the frames is in the hidden frame
 	std::atomic_bool isSwapping{ false };
 	std::uint32_t swapTime_ms = 0; ///< Since the last swap was sent
 };

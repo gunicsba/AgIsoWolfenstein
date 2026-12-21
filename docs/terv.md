@@ -18,7 +18,7 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 
 ## Animáció
 
-- Egy lépés három kép: egyharmad, kétharmad, megérkezés.
+- Egy lépés három kép: egyharmad, kétharmad, megérkezés. A ferde lépés négy kép, és egy-egy kép tovább látszik, mert az út is 2,2-szer hosszabb.
 - Egy fordulás 30 fok, két képben. Három gombnyomás a derékszög.
 - A ferde irányokban a lépés lóugrás: kettőt előre, egyet oldalra. Ha fal van az útban, csak a szomszéd csempére lép, köztes kép nélkül.
 - Lépés közben csak az utolsó gombnyomás várakozik, és 200 ms után elévül. Így a játékos hamar megáll.
@@ -30,7 +30,7 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 
 - Az AgIsoStack++ kliens minden parancs után megvárja a VT válaszát, ezért az oda-vissza utak száma számít, nem a sávszélesség.
 - Az AgIsoVirtualTerminal minden változásnál újraépíti a képernyőt, a rejtett objektumokkal együtt. Ezért vannak Object Pointerek a sok rejtett Container helyett.
-- A pool kb. 520 kB. Az első feltöltés ezért hosszabb, utána a VT a mentett változatot tölti be.
+- A pool kb. 615 kB. Az első feltöltés ezért hosszabb, utána a VT a mentett változatot tölti be.
 
 ## Falak és képek
 

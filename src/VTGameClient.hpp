@@ -32,6 +32,8 @@ private:
 	static constexpr std::uint16_t AXIS_HIGH = 48000; ///< About 75 % of 0xFAFF
 	static constexpr std::uint32_t MOVE_REPEAT_MS = 250;
 	static constexpr std::uint32_t TURN_REPEAT_MS = 300;
+	static constexpr std::uint32_t STEP_TIME_MS = 60; ///< For each view of a move
+	static constexpr std::uint32_t SLANTED_STEP_TIME_MS = 100;
 	static constexpr std::uint32_t FLASH_TIME_MS = 120;
 	static constexpr std::uint32_t SNOWBALL_TIME_MS = 80; ///< For each of its three pictures
 	static constexpr int SNOWBALL_PICTURES = 3;
@@ -57,6 +59,7 @@ private:
 	void draw_changes();
 	void update_hit(std::uint32_t elapsed_ms);
 	void show_message(std::uint16_t objectID, bool visible, bool &isShown);
+	void send_date();
 	void send_value(std::uint16_t objectID, int value, int &lastValue);
 
 	std::shared_ptr<isobus::VirtualTerminalClient> vt;
@@ -75,6 +78,9 @@ private:
 	int shownHealth = -1;
 	int shownAmmo = -1;
 	int shownEnemies = -1;
+	int shownMinutes = -1;
+	int shownSeconds = -1;
+	std::string shownDate;
 	std::uint32_t shotTime_ms = 0; ///< Until the next picture of the shot
 	int shotPicturesLeft = 0;
 	std::atomic_bool isThemeChangeRequested{ false };
