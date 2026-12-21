@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(AgIsoWolfeinstein LANGUAGES CXX)
+project(AgIsoWolfenstein LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,19 +18,19 @@ FetchContent_MakeAvailable(can_stack)
 find_package(Threads REQUIRED)
 
 add_executable(
-  AgIsoWolfeinstein
+  AgIsoWolfenstein
   src/main.cpp src/Game.cpp src/VTGameClient.cpp
   ${can_stack_SOURCE_DIR}/examples/common/create_can_driver.cpp)
-target_include_directories(AgIsoWolfeinstein
+target_include_directories(AgIsoWolfenstein
                            PRIVATE ${can_stack_SOURCE_DIR}/examples/common)
 target_link_libraries(
-  AgIsoWolfeinstein PRIVATE isobus::Isobus isobus::HardwareIntegration
+  AgIsoWolfenstein PRIVATE isobus::Isobus isobus::HardwareIntegration
                             isobus::Utility Threads::Threads)
 add_custom_command(
-  TARGET AgIsoWolfeinstein
+  TARGET AgIsoWolfenstein
   POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_CURRENT_SOURCE_DIR}/pool/wolf.iop
-          $<TARGET_FILE_DIR:AgIsoWolfeinstein>/wolf.iop)
+          $<TARGET_FILE_DIR:AgIsoWolfenstein>/wolf.iop)
 
 enable_testing()
 add_executable(game_test tests/game_test.cpp src/Game.cpp)

@@ -1,4 +1,4 @@
-# AgIsoWolfeinstein
+# AgIsoWolfenstein
 
 A small Wolfenstein-style shooter that runs as an ISOBUS ECU and is drawn by a Virtual Terminal. The enemies are scarecrows.
 
@@ -14,7 +14,7 @@ The ECU keeps the game state and decides which walls are visible. The VT holds e
 cmake -S . -B build
 cmake --build build --config Release
 cd build/Release
-./AgIsoWolfeinstein
+./AgIsoWolfenstein
 ```
 
 To build without downloading the CAN stack, add `-DFETCHCONTENT_SOURCE_DIR_CAN_STACK=<local AgIsoStack-plus-plus>`. It needs the Proemion CANlink driver.
