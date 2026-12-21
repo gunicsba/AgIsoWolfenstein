@@ -22,7 +22,7 @@ The Windows program is on the [releases page](https://github.com/gunicsba/AgIsoW
 
 A small window opens. Choose the CAN adapter and its address or number there, and press Start. The game then appears on the VT. The window can also start the game by itself the next time. The choices are kept in `settings.txt`.
 
- Pushing a tag like `v0.1.0` makes a new release. Every other push is built too, and the program is attached to its run.
+ Pushing a tag like `v0.1.0` makes a new release, with the text of that version from [CHANGELOG.md](CHANGELOG.md). Every other push is built too, and the program is attached to its run.
 
 ## Build and run
 
