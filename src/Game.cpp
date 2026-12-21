@@ -10,22 +10,31 @@ static constexpr std::array<int, 4> STEP_Y = { -1, 0, 1, 0 };
 
 // '#' wall, 'E' enemy, 'P' player start
 static const std::vector<std::string> DEFAULT_MAP = {
-	"################",
-	"#...#......#...#",
-	"#.E.#.####.#.E.#",
-	"#...#.#..#.#...#",
-	"##.##.#..#.##.##",
-	"#.............E#",
-	"#.###.####.###.#",
-	"#.#...#..#...#.#",
-	"#.#.E.#..#.E.#.#",
-	"#.###.####.###.#",
-	"#..............#",
-	"#####.####.#####",
-	"#.............E#",
-	"#.####.##.####.#",
-	"#P.............#",
-	"################",
+	"########################",
+	"#......##......#.......#",
+	"#......##......#.......#",
+	"#..E.......E.......E...#",
+	"#..............#.......#",
+	"#......##......#.......#",
+	"####..#####..#####..####",
+	"####..#####..#####..####",
+	"#......................#",
+	"#......................#",
+	"#..##......##......##..#",
+	"#..##..E...##...E..##..#",
+	"#......................#",
+	"#......................#",
+	"####..#####..#####..####",
+	"#......#........#......#",
+	"#......#........#......#",
+	"#..E.......##.......E..#",
+	"#..........##..........#",
+	"#......#........#......#",
+	"#......#...E....#......#",
+	"####..####....####..####",
+	"#P.....................#",
+	"#..................E...#",
+	"########################",
 };
 
 Game::Game() :
@@ -129,11 +138,13 @@ void Game::fire()
 	}
 }
 
-void Game::tick(std::uint32_t elapsed_ms)
+int Game::tick(std::uint32_t elapsed_ms)
 {
+	int hitSide = -1;
+
 	if (State::Playing != get_state())
 	{
-		return;
+		return hitSide;
 	}
 	for (auto &enemy : enemies)
 	{
@@ -142,8 +153,17 @@ void Game::tick(std::uint32_t elapsed_ms)
 		{
 			enemy.aimTime_ms = 0;
 			health = std::max(0, health - ENEMY_DAMAGE);
+			for (int side = 0; side < 4; side++)
+			{
+				const int heading = (direction + side) % 4;
+				if (((enemy.x - playerX) * STEP_X[heading] + (enemy.y - playerY) * STEP_Y[heading]) > 0)
+				{
+					hitSide = side;
+				}
+			}
 		}
 	}
+	return hitSide;
 }
 
 bool Game::can_see_player(const Enemy &enemy) const
@@ -151,7 +171,7 @@ bool Game::can_see_player(const Enemy &enemy) const
 	const int dx = playerX - enemy.x;
 	const int dy = playerY - enemy.y;
 	const int distance = std::abs(dx) + std::abs(dy);
-	bool retVal = (enemy.health > 0) && ((0 == dx) || (0 == dy)) && (distance > 0) && (distance <= MAX_ENEMY_DEPTH);
+	bool retVal = (enemy.health > 0) && ((0 == dx) || (0 == dy)) && (distance > 0) && (distance <= ENEMY_RANGE);
 
 	for (int i = 1; retVal && (i < distance); i++)
 	{
@@ -160,51 +180,51 @@ bool Game::can_see_player(const Enemy &enemy) const
 	return retVal;
 }
 
-std::set<std::uint16_t> Game::get_visible_objects() const
+std::vector<std::uint16_t> Game::get_view(Phase phase) const
 {
-	std::set<std::uint16_t> visible;
+	std::vector<std::uint16_t> view;
 	std::array<bool, VIEW_WIDTH> covered = {};
 	const int right = (direction + 1) % 4;
 
 	// Every wall reaches higher than the ones behind it, so a covered column hides all that follow
-	for (const auto &slot : WALL_SLOTS)
+	for (const auto &slot : SLOTS[static_cast<int>(phase)])
 	{
 		const int x = playerX + slot.depth * STEP_X[direction] + slot.lateral * STEP_X[right];
 		const int y = playerY + slot.depth * STEP_Y[direction] + slot.lateral * STEP_Y[right];
 		const auto first = covered.begin() + slot.left;
 		const auto last = covered.begin() + slot.right;
+		const bool isEnemy = (SlotKind::Enemy == slot.kind) || (SlotKind::DeadEnemy == slot.kind);
 
-		if (is_wall(x, y) && (last != std::find(first, last, false)))
+		if ((isEnemy == is_wall(x, y)) || (last == std::find(first, last, false)))
 		{
-			visible.insert(slot.objectID);
+			continue;
+		}
+		if (isEnemy)
+		{
+			const Enemy *enemy = find_enemy(x, y);
+			if ((nullptr != enemy) && ((enemy->health > 0) == (SlotKind::Enemy == slot.kind)))
+			{
+				view.push_back(slot.objectID);
+			}
+		}
+		else
+		{
+			// The side of the wall that is seen, relative to the player
+			const int side = (SlotKind::Front == slot.kind) ? 2 : ((SlotKind::Back == slot.kind) ? 0 : ((slot.lateral > 0) ? 3 : 1));
+			const int picture = slot.hasPictures ? get_picture(x, y, (direction + side) % 4) : 0;
+
+			view.push_back(static_cast<std::uint16_t>(slot.objectID + picture));
 			std::fill(first, last, true);
 		}
 	}
+	return view;
+}
 
-	for (int depth = 1; depth <= MAX_ENEMY_DEPTH; depth++)
-	{
-		const int x = playerX + depth * STEP_X[direction];
-		const int y = playerY + depth * STEP_Y[direction];
-		if (is_wall(x, y))
-		{
-			break;
-		}
-		const Enemy *enemy = find_enemy(x, y);
-		if (nullptr != enemy)
-		{
-			visible.insert(static_cast<std::uint16_t>((enemy->health > 0 ? ids::ENEMY_BASE : ids::DEAD_ENEMY_BASE) + depth));
-		}
-	}
-
-	if (State::Lost == get_state())
-	{
-		visible.insert(ids::GAME_OVER);
-	}
-	else if (State::Won == get_state())
-	{
-		visible.insert(ids::VICTORY);
-	}
-	return visible;
+int Game::get_picture(int x, int y, int side) const
+{
+	const std::uint32_t hash = (x * 73856093U) ^ (y * 19349663U) ^ (side * 83492791U);
+	const int value = static_cast<int>((hash >> 7) % 8U);
+	return (value <= NUMBER_OF_PICTURES) ? value : 0;
 }
 
 void Game::place_player(int x, int y, int newDirection)
@@ -268,4 +288,9 @@ int Game::get_x() const
 int Game::get_y() const
 {
 	return playerY;
+}
+
+int Game::get_direction() const
+{
+	return direction;
 }

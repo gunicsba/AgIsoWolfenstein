@@ -19,7 +19,7 @@ find_package(Threads REQUIRED)
 
 add_executable(
   AgIsoWolfenstein
-  src/main.cpp src/Game.cpp src/VTGameClient.cpp
+  src/main.cpp src/Game.cpp src/SceneRenderer.cpp src/VTGameClient.cpp
   ${can_stack_SOURCE_DIR}/examples/common/create_can_driver.cpp)
 target_include_directories(AgIsoWolfenstein
                            PRIVATE ${can_stack_SOURCE_DIR}/examples/common)

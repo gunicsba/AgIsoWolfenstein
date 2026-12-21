@@ -2,9 +2,9 @@
 
 A small Wolfenstein-style shooter that runs as an ISOBUS ECU and is drawn by a Virtual Terminal. The enemies are scarecrows.
 
-![A scarecrow in a brick corridor](docs/screenshot.png)
+![A scarecrow in a brick hall](docs/screenshot.png)
 
-The ECU keeps the game state and decides which walls are visible. The VT holds every possible wall piece in its object pool and only shows or hides them, so no picture ever crosses the bus.
+The ECU keeps the game state and decides which walls are visible. The VT holds a drawing of every wall and enemy as seen from every relative place, and the ECU only points it to the ones in the view, so no picture crosses the bus during the game. The object pool is about 210 kB. It is uploaded once, and the VT stores it.
 
 > For a test bus or a virtual bus only. Don't connect it to a tractor.
 
@@ -32,6 +32,8 @@ Start a VT on the same bus, for example AgIsoVirtualTerminal with the Proemion C
 | Shoot | FIRE | FIRE (momentary switch) |
 | New game | New | |
 
+When you are hit, a red bar shows which side the shot came from and the VT beeps. The pictures hang only on the walls to your left and right, never on the one ahead.
+
 AUX-N needs a VT with an assignment screen. The soft keys always work.
 
 ## Files
@@ -40,14 +42,15 @@ AUX-N needs a VT with an assignment screen. The soft keys always work.
 |---|---|
 | `pool/make_pool.py` | Generates `pool/wolf.iop` and `src/ObjectIDs.hpp`. Run it after changing the graphics |
 | `src/Game.cpp` | Map, rules and visibility, without ISOBUS |
+| `src/SceneRenderer.cpp` | Prepares each view in a hidden frame and swaps the frames |
 | `src/VTGameClient.cpp` | VT input to actions, game state to VT commands |
-| `tests/game_test.cpp` | Tests the rules and counts the commands per move |
+| `tests/game_test.cpp` | Tests the rules and that every view fits in a frame |
 | `docs/terv.md` | Design notes (Hungarian) |
 
-To look at a scene without a bus, pass the visible objects to the pool generator and render the result with AgIsoVirtualTerminal's `vt-render`:
+To look at a scene without a bus, pass the drawings in the view to the pool generator and render the result with AgIsoVirtualTerminal's `vt-render`:
 
 ```sh
-python pool/make_pool.py --preview scene.iop --show "$(build/Release/game_test 13 12 1)"
+python pool/make_pool.py --preview scene.iop --show "$(build/Release/game_test 13 3 3 0)"
 vt-render --pool scene.iop --out scene
 ```
 

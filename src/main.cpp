@@ -72,7 +72,7 @@ int main(int argc, char **argv)
 	vt->set_object_pool(0, pool.data(), static_cast<std::uint32_t>(pool.size()), isobus::IOPFileInterface::hash_object_pool_to_version(pool));
 	vt->set_object_pool_scaling(0, DATA_MASK_SIZE, SOFT_KEY_SIZE);
 	vt->set_auxiliary_functions_enabled(true);
-	VTGameClient gameClient(vt);
+	VTGameClient gameClient(vt, partnerVT);
 	vt->initialize(true);
 
 	auto lastUpdate = std::chrono::steady_clock::now();

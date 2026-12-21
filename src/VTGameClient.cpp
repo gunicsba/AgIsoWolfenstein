@@ -5,8 +5,8 @@
 
 using isobus::VirtualTerminalClient;
 
-VTGameClient::VTGameClient(std::shared_ptr<VirtualTerminalClient> client) :
-  vt(client)
+VTGameClient::VTGameClient(std::shared_ptr<VirtualTerminalClient> client, std::shared_ptr<isobus::PartneredControlFunction> partnerVT) :
+  vt(client), renderer(client, partnerVT)
 {
 	vt->get_vt_soft_key_event_dispatcher().add_listener([this](const VirtualTerminalClient::VTKeyEvent &event) { on_key(event); });
 	vt->get_auxiliary_function_event_dispatcher().add_listener([this](const VirtualTerminalClient::AuxiliaryFunctionEvent &event) { on_auxiliary_input(event); });
@@ -33,6 +33,7 @@ void VTGameClient::on_key(const VirtualTerminalClient::VTKeyEvent &event)
 			queue_action(Game::Action::TurnRight);
 			break;
 		case ids::KEY_FIRE:
+		case ids::KEY_FIRE_2:
 			queue_action(Game::Action::Fire);
 			break;
 		case ids::KEY_NEW_GAME:
@@ -69,15 +70,21 @@ void VTGameClient::on_auxiliary_input(const VirtualTerminalClient::AuxiliaryFunc
 void VTGameClient::queue_action(Game::Action action)
 {
 	const std::lock_guard<std::mutex> lock(actionMutex);
-	actions.push_back(action);
+	const bool isMove = (Game::Action::Fire != action) && (Game::Action::NewGame != action);
+
+	// Moves take time to show, so they are dropped rather than piled up
+	if (!isMove || (actions.size() < MAX_WAITING_MOVES))
+	{
+		actions.push_back(action);
+	}
 }
 
-void VTGameClient::update_axis(Axis &axis, std::uint32_t elapsed_ms, Game::Action positive, Game::Action negative)
+void VTGameClient::update_axis(Axis &axis, std::uint32_t elapsed_ms, std::uint32_t repeat_ms, Game::Action positive, Game::Action negative)
 {
 	const int position = axis.position;
 
 	axis.heldTime_ms += elapsed_ms;
-	if ((position != axis.lastPosition) || (axis.heldTime_ms >= AXIS_REPEAT_MS))
+	if ((position != axis.lastPosition) || (axis.heldTime_ms >= repeat_ms))
 	{
 		axis.heldTime_ms = 0;
 		axis.lastPosition = position;
@@ -94,10 +101,7 @@ void VTGameClient::update(std::uint32_t elapsed_ms)
 
 	if (connected && !wasConnected)
 	{
-		vt->send_execute_macro(ids::MACRO_INIT);
-		shownObjects.clear();
-		shownHealth = shownAmmo = shownEnemies = -1;
-		flashTime_ms = 0;
+		start();
 	}
 	wasConnected = connected;
 	if (!connected)
@@ -105,62 +109,156 @@ void VTGameClient::update(std::uint32_t elapsed_ms)
 		return;
 	}
 
-	update_axis(moveAxis, elapsed_ms, Game::Action::Forward, Game::Action::Back);
-	update_axis(turnAxis, elapsed_ms, Game::Action::TurnRight, Game::Action::TurnLeft);
-	if (flashTime_ms > 0)
+	update_axis(moveAxis, elapsed_ms, MOVE_REPEAT_MS, Game::Action::Forward, Game::Action::Back);
+	update_axis(turnAxis, elapsed_ms, TURN_REPEAT_MS, Game::Action::TurnRight, Game::Action::TurnLeft);
+	hide_after(flashTime_ms, elapsed_ms, ids::MACRO_FIRE_OFF);
+	hide_after(hitTime_ms, elapsed_ms, ids::MACRO_HIT_OFF);
+	run_actions();
+
+	const int hitSide = game.tick(elapsed_ms);
+	if (hitSide >= 0)
 	{
-		flashTime_ms -= std::min(flashTime_ms, elapsed_ms);
-		if (0 == flashTime_ms)
+		vt->send_execute_macro(static_cast<std::uint16_t>(ids::MACRO_HIT + hitSide));
+		hitTime_ms = HIT_TIME_MS;
+	}
+	draw_changes();
+	renderer.update(elapsed_ms);
+}
+
+void VTGameClient::start()
+{
+	constexpr std::uint8_t KEYS_IN_TWO_COLUMNS = 12;
+	const bool hasTwoColumns = vt->get_number_physical_softkeys() >= KEYS_IN_TWO_COLUMNS;
+
+	vt->send_change_softkey_mask(VirtualTerminalClient::MaskType::DataMask, ids::DATA_MASK, hasTwoColumns ? ids::KEY_MASK_12 : ids::KEY_MASK);
+	vt->send_execute_macro(ids::MACRO_INIT);
+	renderer.reset();
+	lastView.clear();
+	isNextStepPrepared = false;
+	isGameOverShown = isVictoryShown = false;
+	shownHealth = shownAmmo = shownEnemies = -1;
+	flashTime_ms = hitTime_ms = 0;
+}
+
+void VTGameClient::hide_after(std::uint32_t &timer_ms, std::uint32_t elapsed_ms, std::uint16_t macroID)
+{
+	if (timer_ms > 0)
+	{
+		timer_ms -= std::min(timer_ms, elapsed_ms);
+		if (0 == timer_ms)
 		{
-			vt->send_execute_macro(ids::MACRO_FIRE_OFF);
+			vt->send_execute_macro(macroID);
 		}
 	}
-	run_actions();
-	game.tick(elapsed_ms);
-	draw();
+}
+
+bool VTGameClient::take_action(Game::Action &action)
+{
+	const std::lock_guard<std::mutex> lock(actionMutex);
+	const bool canMove = renderer.get_is_idle();
+
+	// Shooting doesn't wait for a move to finish
+	for (auto it = actions.begin(); it != actions.end(); it++)
+	{
+		if (canMove || (Game::Action::Fire == *it) || (Game::Action::NewGame == *it))
+		{
+			action = *it;
+			actions.erase(it);
+			return true;
+		}
+	}
+	return false;
 }
 
 void VTGameClient::run_actions()
 {
-	std::deque<Game::Action> pending;
+	Game::Action action;
+
+	while (take_action(action))
 	{
-		const std::lock_guard<std::mutex> lock(actionMutex);
-		pending.swap(actions);
-	}
-	for (const auto action : pending)
-	{
-		if (game.act(action))
+		if (Game::Action::Fire == action)
 		{
-			vt->send_execute_macro(ids::MACRO_FIRE_ON);
-			flashTime_ms = FLASH_TIME_MS;
+			if (game.act(action))
+			{
+				vt->send_execute_macro(ids::MACRO_FIRE_ON);
+				flashTime_ms = FLASH_TIME_MS;
+			}
+		}
+		else
+		{
+			run_move(action);
 		}
 	}
 }
 
-void VTGameClient::draw()
+void VTGameClient::run_move(Game::Action action)
 {
-	const auto visible = game.get_visible_objects();
+	const Game before = game;
+	game.act(action);
 
-	// The client waits for the response to each command, so only the changes are sent
-	for (const auto objectID : visible)
-	{
-		if (0 == shownObjects.count(objectID))
-		{
-			vt->send_hide_show_object(objectID, VirtualTerminalClient::HideShowObjectCommand::ShowObject);
-		}
-	}
-	for (const auto objectID : shownObjects)
-	{
-		if (0 == visible.count(objectID))
-		{
-			vt->send_hide_show_object(objectID, VirtualTerminalClient::HideShowObjectCommand::HideObject);
-		}
-	}
-	shownObjects = visible;
+	const bool hasStepped = (before.get_x() != game.get_x()) || (before.get_y() != game.get_y());
+	const bool hasTurned = before.get_direction() != game.get_direction();
 
+	// Going back or left is going forward or right from the new place, played in reverse
+	if (hasStepped && (Game::Action::Forward == action))
+	{
+		renderer.show(before.get_view(Game::Phase::OneThirdAhead));
+		renderer.show(before.get_view(Game::Phase::TwoThirdsAhead));
+	}
+	else if (hasStepped && (Game::Action::Back == action))
+	{
+		renderer.show(game.get_view(Game::Phase::TwoThirdsAhead));
+		renderer.show(game.get_view(Game::Phase::OneThirdAhead));
+	}
+	else if (hasTurned && (Game::Action::TurnRight == action))
+	{
+		renderer.show(before.get_view(Game::Phase::TurnedRight30));
+		renderer.show(before.get_view(Game::Phase::TurnedRight60));
+	}
+	else if (hasTurned && (Game::Action::TurnLeft == action))
+	{
+		renderer.show(game.get_view(Game::Phase::TurnedRight60));
+		renderer.show(game.get_view(Game::Phase::TurnedRight30));
+	}
+	if (hasStepped || hasTurned)
+	{
+		lastView = game.get_view(Game::Phase::Rest);
+		renderer.show(lastView);
+		isNextStepPrepared = false;
+	}
+}
+
+void VTGameClient::draw_changes()
+{
+	const auto view = game.get_view(Game::Phase::Rest);
+
+	if (view != lastView)
+	{
+		lastView = view;
+		renderer.show(view);
+		isNextStepPrepared = false;
+	}
+	else if (!isNextStepPrepared && renderer.get_is_idle())
+	{
+		// Walking on is the most likely next move
+		renderer.prepare(game.get_view(Game::Phase::OneThirdAhead));
+		isNextStepPrepared = true;
+	}
+
+	show_message(ids::GAME_OVER, Game::State::Lost == game.get_state(), isGameOverShown);
+	show_message(ids::VICTORY, Game::State::Won == game.get_state(), isVictoryShown);
 	send_value(ids::VAR_HEALTH, game.get_health(), shownHealth);
 	send_value(ids::VAR_AMMO, game.get_ammo(), shownAmmo);
 	send_value(ids::VAR_ENEMIES, game.get_enemies_alive(), shownEnemies);
+}
+
+void VTGameClient::show_message(std::uint16_t objectID, bool visible, bool &isShown)
+{
+	if (visible != isShown)
+	{
+		vt->send_hide_show_object(objectID, visible ? VirtualTerminalClient::HideShowObjectCommand::ShowObject : VirtualTerminalClient::HideShowObjectCommand::HideObject);
+		isShown = visible;
+	}
 }
 
 void VTGameClient::send_value(std::uint16_t objectID, int value, int &lastValue)

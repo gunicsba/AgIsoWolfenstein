@@ -11,30 +11,34 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 
 ## Hogyan rajzol
 
-- A pool minden lehetséges falrészt tartalmaz: szemközti és oldalsó falakat 4 csempe mélységig. Ez 44 Container, egyenként kitöltött sokszögekkel.
-- A Containerek távolról közelre sorrendben vannak a poolban, ezért a közelebbi fal magától takarja a távolabbit.
-- Lépésenként az ECU kiszámolja, mi látszik, és csak a különbséget küldi Hide/Show parancsokkal. A teljesen takart falakat nem mutatja meg.
-- A teljes pool kb. 9,5 kB.
+- A poolban minden falról és ellenségről van egy rajz (Container), minden lehetséges relatív helyről nézve, kb. 7 csempe távolságig.
+- A kép két keretből áll. Egy keret 40 Object Pointer, a legtávolabbi elöl, ezért a közelebbi fal magától takarja a távolabbit.
+- Az ECU kiszámolja, mi látszik, és a rejtett keret mutatóit állítja át. Ha kész, egyetlen parancs cseréli meg a két keretet, így félkész kép sosem látszik.
+- Egy nézet átlagosan 8, legfeljebb 20 rajz. Csak a megváltozott mutatók mennek ki.
+
+## Animáció
+
+- Egy lépés három kép: egyharmad, kétharmad, megérkezés.
+- Egy fordulás három kép: 30, 60 és 90 fok.
+- A hátralépés és a balra fordulás ugyanezek a képek visszafelé.
+- Álló helyzetben az ECU előre elkészíti az előrelépés első képét, így az azonnal megjelenhet.
+- A következő kép akkor jön, ha a VT visszaigazolta az előzőt, és eltelt legalább 80 ms.
 
 ## Mi a szűk keresztmetszet
 
-Nem a busz sávszélessége. Az AgIsoStack++ kliens minden parancs után megvárja a VT válaszát, ezért az oda-vissza utak száma számít. Az alappályán egy lépés átlagosan 9, legrosszabb esetben 15 Hide/Show parancs.
+- Az AgIsoStack++ kliens minden parancs után megvárja a VT válaszát, ezért az oda-vissza utak száma számít, nem a sávszélesség.
+- Az AgIsoVirtualTerminal minden változásnál újraépíti a képernyőt, a rejtett objektumokkal együtt. Ezért vannak Object Pointerek a sok rejtett Container helyett.
+- A pool kb. 210 kB. Az első feltöltés ezért hosszabb, utána a VT a mentett változatot tölti be.
 
-Emiatt a makrók hasznosak: egy Execute Macro egyetlen oda-vissza út, bármennyi parancs van benne.
+## Falak és képek
 
-## Makrók
+- A téglaminta minden távolságban ugyanaz.
+- A képek helyét a fal koordinátája és oldala dönti el, így egy fal mindig ugyanúgy néz ki.
+- Kép csak a játékostól balra és jobbra eső falon látszik, a szemköztin soha. Ebből látni, hogy előre vagy oldalra nézünk.
 
-| Makró | Mit csinál |
-|---|---|
-| `MACRO_INIT` | Mindent elrejt. Csatlakozáskor fut |
-| `MACRO_FIRE_ON` | Torkolattűz és hang (Control Audio Signal) |
-| `MACRO_FIRE_OFF` | Torkolattűz elrejtése 120 ms múlva |
+## Találatjelzés
 
-## Eltérések az eredeti vázlattól
-
-- **Nincs külön nézet a négy égtájra és nincs `M_TURN_*` makró.** Ugyanaz a 44 falrész szolgál ki minden irányt, a fordulás is csak egy új láthatósági lista.
-- **Nincs takaró kép.** Lépésenként kevés parancs megy ki. Ha a VT-n zavaró a részleges frissítés, ez az első, amit érdemes visszahozni.
-- **Sokszögek vannak textúrák helyett.** Kicsi a pool, és a VT méretéhez torzítás nélkül skálázható. A téglamintát is sokszögek adják.
+Piros sáv azon az oldalon, ahonnan a lövés jött, és két sípolás, egyetlen makróval. Alarm Mask azért nem lett, mert az eltakarná a játékot épp akkor, amikor lőnek ránk.
 
 ## A nyitott kérdések válaszai
 
@@ -50,14 +54,14 @@ Az AgIsoVirtualTerminal és az AgIsoStack++ kódja alapján (2026 december):
 
 ## Ismert korlátok
 
-- Csak az egyenesen előttünk, legfeljebb 3 csempére álló ellenség látszik. Oldalról is lőhet, mielőtt meglátnánk.
+- Az ellenség csak egyenes vonalban lő, legfeljebb 4 csempéről.
 - Az ellenségek nem mozognak.
-- Négy csempénél távolabb minden sötét.
+- Kb. 7 csempénél távolabb minden sötét.
 - Az AUX-N hozzárendelést a játék nem jegyzi meg újraindítás után.
 
 ## Következő lépések
 
 1. Próba AUX-N joystickkal.
 2. A joystick → ECU → VT késleltetés mérése.
-3. Oldalt álló és mozgó ellenségek, ajtók, lőszer és életerő a pályán.
+3. Mozgó ellenségek, ajtók, lőszer és életerő a pályán.
 4. Futtatás ESP32-n.

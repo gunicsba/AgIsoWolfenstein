@@ -1,7 +1,8 @@
 #pragma once
 
+#include "ObjectIDs.hpp"
+
 #include <cstdint>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,16 @@ public:
 		NewGame
 	};
 
+	/// @brief Where the player looks from, in the order of SLOTS
+	enum class Phase
+	{
+		Rest,
+		OneThirdAhead,
+		TwoThirdsAhead,
+		TurnedRight30,
+		TurnedRight60
+	};
+
 	enum class State
 	{
 		Playing,
@@ -33,10 +44,11 @@ public:
 	bool act(Action action);
 
 	/// @brief Lets the enemies shoot
-	void tick(std::uint32_t elapsed_ms);
+	/// @returns The side the player is hit from: 0 = front, 1 = right, 2 = back, 3 = left, or -1 if not hit
+	int tick(std::uint32_t elapsed_ms);
 
-	/// @brief The containers to show, everything else is hidden
-	std::set<std::uint16_t> get_visible_objects() const;
+	/// @brief The drawings that make up the view, nearest first
+	std::vector<std::uint16_t> get_view(Phase phase) const;
 
 	/// @param[in] newDirection 0 = north, 1 = east, 2 = south, 3 = west
 	void place_player(int x, int y, int newDirection);
@@ -48,6 +60,7 @@ public:
 	int get_enemies_alive() const;
 	int get_x() const;
 	int get_y() const;
+	int get_direction() const;
 
 private:
 	struct Enemy
@@ -59,14 +72,15 @@ private:
 	};
 
 	static constexpr int START_HEALTH = 100;
-	static constexpr int START_AMMO = 20;
 	static constexpr int ENEMY_HEALTH = 2;
 	static constexpr int ENEMY_DAMAGE = 8;
+	static constexpr int ENEMY_RANGE = 4;
 	static constexpr std::uint32_t ENEMY_AIM_TIME_MS = 1500;
 
 	void restart();
 	void move(int steps);
 	void fire();
+	int get_picture(int x, int y, int side) const;
 	bool can_see_player(const Enemy &enemy) const;
 	const Enemy *find_enemy(int x, int y) const;
 
