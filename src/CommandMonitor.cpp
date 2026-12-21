@@ -70,6 +70,7 @@ std::uint8_t CommandMonitor::get_error(const isobus::CANMessageFrame &answer)
 	switch (answer.data[0])
 	{
 		case 0xA0: // Hide/Show
+		case 0xA7: // Change Background Colour
 			return answer.data[4];
 		case 0xA3: // Control Audio Signal
 			return answer.data[1];

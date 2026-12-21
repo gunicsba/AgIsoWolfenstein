@@ -69,6 +69,8 @@ Start a VT on the same bus, for example AgIsoVirtualTerminal with the Proemion C
 | New game | New | | |
 | Scarecrows, snowballs or wrenches | Mode | | |
 
+A soft key turns yellow while it is pressed, on the VT, the keyboard or a joystick.
+
 The keyboard works while the game runs from the window on Windows and that window is the active one.
 
 When you are hit, a red bar shows which side the shot came from and the VT beeps. The pictures hang only on the walls to your left and right, never on the one ahead.
@@ -85,6 +87,7 @@ AUX-N needs a VT with an assignment screen. The soft keys always work.
 | `release/readme.txt` | The instructions in the released zip |
 | `src/ControlWindow.cpp` | The window on Windows. It runs the game as a second process |
 | `src/CommandMonitor.cpp` | Logs the commands the VT doesn't answer, or answers slowly |
+| `src/KeyLights.cpp` | The background of the pressed soft keys |
 | `src/GameLogger.cpp` | Writes the log to the window or terminal and to `log.txt` |
 | `src/VTGameClient.cpp` | VT input to actions, game state to VT commands |
 | `tests/game_test.cpp` | Tests the rules and that every view fits in a frame |

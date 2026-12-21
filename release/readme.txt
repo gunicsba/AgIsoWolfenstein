@@ -34,6 +34,8 @@ Mode          scarecrows, snowballs, or the service technician and the wrench
 New           new game
 Clear the field of all 9 enemies. Food gives ammunition, drinks give health.
 You leave them on the floor while you have more than 90.
+The health bar is green above 80, yellow below that and red below 30.
+A soft key turns yellow while it is pressed.
 A red bar shows which side you were hit from.
 Keyboard: arrows or WASD to move, Space to shoot, while the program's window
 is the active one.
@@ -79,6 +81,8 @@ Mode          madárijesztő, hógolyó, vagy a szervizes és a villáskulcs
 New           új játék
 Tisztítsd meg a pályát mind a 9 ellenségtől. Az étel lőszert ad, az ital életet.
 Amíg 90 fölött vagy, a földön maradnak.
+Az élet sávja 80 fölött zöld, alatta sárga, 30 alatt piros.
+A softkey sárga, amíg nyomva van.
 Piros sáv mutatja, melyik oldalról találtak el.
 Billentyűzet: nyilak vagy WASD a mozgás, szóköz a lövés, amíg a program ablaka
 az aktív.

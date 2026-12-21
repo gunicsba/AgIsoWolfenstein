@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Game.hpp"
+#include "KeyLights.hpp"
 #include "SceneRenderer.hpp"
 
 #include "isobus/isobus/isobus_virtual_terminal_client.hpp"
@@ -83,6 +84,7 @@ private:
 
 	std::shared_ptr<isobus::VirtualTerminalClient> vt;
 	SceneRenderer renderer;
+	KeyLights keyLights;
 	Game game;
 	std::mutex actionMutex;
 	std::deque<Game::Action> actions; ///< At most one of them is a move

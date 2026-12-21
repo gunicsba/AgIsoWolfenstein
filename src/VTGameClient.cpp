@@ -11,7 +11,7 @@
 using isobus::VirtualTerminalClient;
 
 VTGameClient::VTGameClient(std::shared_ptr<VirtualTerminalClient> client, std::shared_ptr<isobus::PartneredControlFunction> partnerVT) :
-  vt(client), renderer(client, partnerVT)
+  vt(client), renderer(client, partnerVT), keyLights(client)
 {
 	load_theme();
 	vt->get_vt_soft_key_event_dispatcher().add_listener([this](const VirtualTerminalClient::VTKeyEvent &event) { on_key(event); });
@@ -20,6 +20,7 @@ VTGameClient::VTGameClient(std::shared_ptr<VirtualTerminalClient> client, std::s
 
 void VTGameClient::on_key(const VirtualTerminalClient::VTKeyEvent &event)
 {
+	keyLights.set_pressed(event.objectID, (VirtualTerminalClient::KeyActivationCode::ButtonPressedOrLatched == event.keyEvent) || (VirtualTerminalClient::KeyActivationCode::ButtonStillHeld == event.keyEvent));
 	if (VirtualTerminalClient::KeyActivationCode::ButtonPressedOrLatched != event.keyEvent)
 	{
 		return;
@@ -61,9 +62,13 @@ void VTGameClient::on_auxiliary_input(const VirtualTerminalClient::AuxiliaryFunc
 	{
 		case ids::AUX_MOVE:
 			moveAxis.position = position;
+			keyLights.set_pressed(ids::KEY_FORWARD, position > 0);
+			keyLights.set_pressed(ids::KEY_BACK, position < 0);
 			break;
 		case ids::AUX_TURN:
 			turnAxis.position = position;
+			keyLights.set_pressed(ids::KEY_RIGHT, position > 0);
+			keyLights.set_pressed(ids::KEY_LEFT, position < 0);
 			break;
 		case ids::AUX_FIRE:
 			press_button(Button::Fire, 0 != event.value1);
@@ -91,17 +96,22 @@ void VTGameClient::press_button(Button button, bool isPressed)
 	{
 		case Button::Forward:
 			hold_axis(moveAxis, 1, isPressed);
+			keyLights.set_pressed(ids::KEY_FORWARD, isPressed);
 			break;
 		case Button::Back:
 			hold_axis(moveAxis, -1, isPressed);
+			keyLights.set_pressed(ids::KEY_BACK, isPressed);
 			break;
 		case Button::Left:
 			hold_axis(turnAxis, -1, isPressed);
+			keyLights.set_pressed(ids::KEY_LEFT, isPressed);
 			break;
 		case Button::Right:
 			hold_axis(turnAxis, 1, isPressed);
+			keyLights.set_pressed(ids::KEY_RIGHT, isPressed);
 			break;
 		case Button::Fire:
+			keyLights.set_pressed(ids::KEY_FIRE, isPressed);
 			if (!fireHeld.exchange(isPressed) && isPressed && vt->get_is_connected())
 			{
 				queue_action(Game::Action::Fire);
@@ -184,6 +194,7 @@ void VTGameClient::update(std::uint32_t elapsed_ms)
 
 	update_axis(moveAxis, elapsed_ms, MOVE_REPEAT_MS, Game::Action::Forward, Game::Action::Back);
 	update_axis(turnAxis, elapsed_ms, TURN_REPEAT_MS, Game::Action::TurnRight, Game::Action::TurnLeft);
+	keyLights.update(elapsed_ms);
 	update_shot(elapsed_ms);
 	update_hit(elapsed_ms);
 	if (isThemeChangeRequested.exchange(false))
@@ -224,6 +235,7 @@ void VTGameClient::start()
 	vt->send_change_numeric_value(ids::SHOT_POINTER, isobus::NULL_OBJECT_ID);
 	send_theme();
 	renderer.reset();
+	keyLights.reset();
 	lastView.clear();
 	isNextStepPrepared = false;
 	isGameOverShown = isVictoryShown = false;

@@ -21,6 +21,8 @@ KEYS = [("KEY_FORWARD", "Fwd"), ("KEY_BACK", "Back"), ("KEY_LEFT", "Left"), ("KE
 # The rows on a VT with two columns of soft keys. Blank rows go above the last one.
 KEY_ROWS = [("KEY_LEFT", "KEY_RIGHT"), ("KEY_FORWARD", "KEY_BACK"), ("KEY_FIRE", "KEY_FIRE_2"), ("KEY_THEME", "KEY_NEW_GAME")]
 MOST_KEY_ROWS = 8
+KEY_COLOUR = 7
+PRESSED_KEY_COLOUR = 226  # Yellow, cube(5, 5, 0)
 # For a joystick, and a button for each move. 3 = analogue that returns to the middle, 2 = momentary switch
 AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2),
        ("AUX_FORWARD", "Fwd", 2), ("AUX_BACK", "Back", 2), ("AUX_LEFT", "Left", 2), ("AUX_RIGHT", "Right", 2)]
@@ -485,7 +487,7 @@ def add_keys(pool):
     blanks = []
     for code, (name, label) in enumerate(KEYS, 1):
         children = key_designator(pool, label) if label else []
-        object_id = pool.add(KEY_MASK + code, 5, struct.pack("<BBBB", 7, code, len(children), 0) + children_bytes(children))
+        object_id = pool.add(KEY_MASK + code, 5, struct.pack("<BBBB", KEY_COLOUR, code, len(children), 0) + children_bytes(children))
         if name:
             keys[name] = object_id
         else:
@@ -576,6 +578,8 @@ def write_header(phases):
     lines += ["}", "", f"constexpr int VIEW_WIDTH = {VIEW_W};", f"constexpr int POINTERS_PER_FRAME = {POINTERS};",
               f"constexpr int FIRST_PHASE[] = {{ {', '.join(str(PHASES.index((step, 0, i * DIRECTION_DEGREES))) for i, step in enumerate(STEPS))} }};",
               f"constexpr int STEP_VIEWS[] = {{ {', '.join(str(sum(p[0] == step and p[1] > 0 for p in PHASES)) for step in STEPS)} }};",
+              f"constexpr int NUMBER_OF_KEYS = {sum(name is not None for name, _ in KEYS)};",
+              f"constexpr std::uint8_t KEY_COLOUR = {KEY_COLOUR};", f"constexpr std::uint8_t PRESSED_KEY_COLOUR = {PRESSED_KEY_COLOUR};",
               f"constexpr int LEAST_KEY_ROWS = {len(KEY_ROWS)};", f"constexpr int MOST_KEY_ROWS = {MOST_KEY_ROWS};",
               f"constexpr int NUMBER_OF_OVERALLS = {len(OVERALLS)};",
               f"constexpr int START_ENEMIES = {START_ENEMIES};", f"constexpr int MAX_AMMO = {MAX_AMMO};",
