@@ -250,7 +250,7 @@ def wrench(x, y, length, degrees):
 
 
 # The overalls of the technicians and the stripes on them: green, blue, red, yellow, black, white
-OVERALLS = ((cube(0, 3, 0), cube(5, 5, 0)), (cube(0, 3, 5), cube(5, 5, 0)), (cube(4, 0, 0), cube(5, 5, 0)),
+OVERALLS = ((cube(0, 3, 0), cube(5, 5, 0)), (cube(0, 2, 4), cube(5, 5, 0)), (cube(4, 0, 0), cube(5, 5, 0)),
             (cube(5, 5, 0), cube(2, 2, 2)), (0, cube(5, 5, 0)), (1, cube(5, 2, 0)))
 
 
