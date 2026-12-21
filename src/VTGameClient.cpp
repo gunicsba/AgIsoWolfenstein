@@ -381,7 +381,7 @@ void VTGameClient::run_move(Game::Action action)
 	const bool isFullStep = Game::Step::Full == game.get_last_step();
 	const bool hasTurned = before.get_direction() != game.get_direction();
 
-	// A slanted step is 2.2 times as long, so with this it goes about as fast as a straight one
+	// A slanted step is 2.2 times as long. While a key is held, a straight one takes MOVE_REPEAT_MS, so this makes them about as fast
 	const std::uint32_t time_ms = (isFullStep && game.is_slanted()) ? SLANTED_STEP_TIME_MS : STEP_TIME_MS;
 
 	// Going back or left is going forward or right from the new place, played in reverse

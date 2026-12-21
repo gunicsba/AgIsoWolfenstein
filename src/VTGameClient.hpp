@@ -46,7 +46,7 @@ private:
 	static constexpr std::uint32_t MOVE_REPEAT_MS = 250;
 	static constexpr std::uint32_t TURN_REPEAT_MS = 300;
 	static constexpr std::uint32_t STEP_TIME_MS = 60; ///< For each view of a move
-	static constexpr std::uint32_t SLANTED_STEP_TIME_MS = 100;
+	static constexpr std::uint32_t SLANTED_STEP_TIME_MS = 150;
 	static constexpr std::uint32_t FLASH_TIME_MS = 120;
 	static constexpr std::uint32_t THROW_TIME_MS = 80; ///< For each of its three pictures
 	static constexpr int THROW_PICTURES = 3;
