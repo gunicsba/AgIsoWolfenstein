@@ -35,7 +35,9 @@ New           new game
 Clear the field of all 9 enemies. Food gives ammunition, drinks give health.
 You leave them on the floor while you have more than 90.
 A red bar shows which side you were hit from.
-An AUX-N joystick works too, if the VT can assign it.
+Keyboard: arrows or WASD to move, Space to shoot, while the program's window
+is the active one.
+An AUX-N joystick or its buttons work too, if the VT can assign them.
 
 IF IT DOESN'T WORK
 The reason is in the lower part of the window, and in log.txt next to the exe.
@@ -78,7 +80,9 @@ New           új játék
 Tisztítsd meg a pályát mind a 9 ellenségtől. Az étel lőszert ad, az ital életet.
 Amíg 90 fölött vagy, a földön maradnak.
 Piros sáv mutatja, melyik oldalról találtak el.
-AUX-N joystickkal is megy, ha a VT-n hozzá lehet rendelni.
+Billentyűzet: nyilak vagy WASD a mozgás, szóköz a lövés, amíg a program ablaka
+az aktív.
+AUX-N joystickkal vagy annak gombjaival is megy, ha a VT-n hozzájuk lehet rendelni.
 
 HA NEM MŰKÖDIK
 Az ablak alsó részében ott az oka, és az exe melletti log.txt-ben is.

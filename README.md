@@ -61,13 +61,15 @@ Start a VT on the same bus, for example AgIsoVirtualTerminal with the Proemion C
 
 ## Controls
 
-| Action | Soft key | AUX-N function |
-|---|---|---|
-| Step forward / back | Fwd, Back | Move (analogue, returns to 50 %) |
-| Turn 30° left / right | Left, Right | Turn (analogue, returns to 50 %) |
-| Shoot | FIRE | FIRE (momentary switch) |
-| New game | New | |
-| Scarecrows, snowballs or wrenches | Mode | |
+| Action | Soft key | Keyboard | AUX-N function |
+|---|---|---|---|
+| Step forward / back | Fwd, Back | Up, Down or W, S | Fwd, Back (momentary switches) or Move (analogue, returns to 50 %) |
+| Turn 30° left / right | Left, Right | Left, Right or A, D | Left, Right (momentary switches) or Turn (analogue, returns to 50 %) |
+| Shoot | FIRE | Space | FIRE (momentary switch) |
+| New game | New | | |
+| Scarecrows, snowballs or wrenches | Mode | | |
+
+The keyboard works while the game runs from the window on Windows and that window is the active one.
 
 When you are hit, a red bar shows which side the shot came from and the VT beeps. The pictures hang only on the walls to your left and right, never on the one ahead.
 

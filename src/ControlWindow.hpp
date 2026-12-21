@@ -17,6 +17,9 @@ public:
 	/// @returns The exit code of the program
 	int run();
 
+	/// @returns The keys pressed in the window since the last call: W, A, S, D or F to fire, in lower case when released
+	static std::string read_keys();
+
 	/// @returns `true` once the window that started this process wants it to stop
 	static bool is_stop_requested();
 
@@ -29,6 +32,7 @@ private:
 		StartButton,
 		StopButton,
 		StatusText,
+		KeysText,
 		LogText
 	};
 
@@ -44,6 +48,10 @@ private:
 	void create_controls();
 	void on_command(int id, int notification);
 	void on_timer();
+	/// @returns `true` if the message was a key for the game
+	bool send_key(const MSG &message);
+	void release_keys();
+	static char get_key(WPARAM virtualKey);
 
 	void load_settings();
 	void save_settings() const;
@@ -60,7 +68,7 @@ private:
 	HWND window = nullptr;
 	HFONT font = nullptr;
 	HANDLE process = nullptr; ///< The game, or nullptr if it isn't running
-	HANDLE stopPipe = nullptr; ///< The game stops when this is closed
+	HANDLE keyPipe = nullptr; ///< Takes the keys to the game, which stops when this is closed
 	HANDLE logPipe = nullptr;
 	ULONGLONG stopTime_ms = 0; ///< When the game was asked to stop
 };

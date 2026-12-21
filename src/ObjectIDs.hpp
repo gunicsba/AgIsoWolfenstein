@@ -42,6 +42,10 @@ namespace ids
 	constexpr std::uint16_t AUX_MOVE = 600;
 	constexpr std::uint16_t AUX_TURN = 601;
 	constexpr std::uint16_t AUX_FIRE = 602;
+	constexpr std::uint16_t AUX_FORWARD = 603;
+	constexpr std::uint16_t AUX_BACK = 604;
+	constexpr std::uint16_t AUX_LEFT = 605;
+	constexpr std::uint16_t AUX_RIGHT = 606;
 }
 
 constexpr int VIEW_WIDTH = 480;

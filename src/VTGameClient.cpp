@@ -66,13 +66,60 @@ void VTGameClient::on_auxiliary_input(const VirtualTerminalClient::AuxiliaryFunc
 			turnAxis.position = position;
 			break;
 		case ids::AUX_FIRE:
-			if (!fireHeld.exchange(0 != event.value1) && (0 != event.value1))
+			press_button(Button::Fire, 0 != event.value1);
+			break;
+		case ids::AUX_FORWARD:
+			press_button(Button::Forward, 0 != event.value1);
+			break;
+		case ids::AUX_BACK:
+			press_button(Button::Back, 0 != event.value1);
+			break;
+		case ids::AUX_LEFT:
+			press_button(Button::Left, 0 != event.value1);
+			break;
+		case ids::AUX_RIGHT:
+			press_button(Button::Right, 0 != event.value1);
+			break;
+		default:
+			break;
+	}
+}
+
+void VTGameClient::press_button(Button button, bool isPressed)
+{
+	switch (button)
+	{
+		case Button::Forward:
+			hold_axis(moveAxis, 1, isPressed);
+			break;
+		case Button::Back:
+			hold_axis(moveAxis, -1, isPressed);
+			break;
+		case Button::Left:
+			hold_axis(turnAxis, -1, isPressed);
+			break;
+		case Button::Right:
+			hold_axis(turnAxis, 1, isPressed);
+			break;
+		case Button::Fire:
+			if (!fireHeld.exchange(isPressed) && isPressed && vt->get_is_connected())
 			{
 				queue_action(Game::Action::Fire);
 			}
 			break;
-		default:
-			break;
+	}
+}
+
+void VTGameClient::hold_axis(Axis &axis, int position, bool isPressed)
+{
+	if (isPressed)
+	{
+		axis.position = position;
+	}
+	else
+	{
+		// The other direction may be held by now
+		axis.position.compare_exchange_strong(position, 0);
 	}
 }
 

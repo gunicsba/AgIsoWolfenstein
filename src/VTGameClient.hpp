@@ -14,10 +14,22 @@
 class VTGameClient
 {
 public:
+	enum class Button
+	{
+		Forward,
+		Back,
+		Left,
+		Right,
+		Fire
+	};
+
 	VTGameClient(std::shared_ptr<isobus::VirtualTerminalClient> client, std::shared_ptr<isobus::PartneredControlFunction> partnerVT);
 
 	/// @brief Runs the game, call it cyclically
 	void update(std::uint32_t elapsed_ms);
+
+	/// @brief A key of the keyboard or an AUX-N switch, moves repeat while it is held
+	void press_button(Button button, bool isPressed);
 
 private:
 	/// @brief A joystick axis that repeats its action while it is held
@@ -46,6 +58,7 @@ private:
 
 	void on_key(const isobus::VirtualTerminalClient::VTKeyEvent &event);
 	void on_auxiliary_input(const isobus::VirtualTerminalClient::AuxiliaryFunctionEvent &event);
+	static void hold_axis(Axis &axis, int position, bool isPressed);
 	void queue_action(Game::Action action);
 	void update_axis(Axis &axis, std::uint32_t elapsed_ms, std::uint32_t repeat_ms, Game::Action positive, Game::Action negative);
 	void start();

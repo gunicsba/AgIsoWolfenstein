@@ -21,7 +21,9 @@ KEYS = [("KEY_FORWARD", "Fwd"), ("KEY_BACK", "Back"), ("KEY_LEFT", "Left"), ("KE
 # The rows on a VT with two columns of soft keys. Blank rows go above the last one.
 KEY_ROWS = [("KEY_LEFT", "KEY_RIGHT"), ("KEY_FORWARD", "KEY_BACK"), ("KEY_FIRE", "KEY_FIRE_2"), ("KEY_THEME", "KEY_NEW_GAME")]
 MOST_KEY_ROWS = 8
-AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2)]
+# For a joystick, and a button for each move. 3 = analogue that returns to the middle, 2 = momentary switch
+AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2),
+       ("AUX_FORWARD", "Fwd", 2), ("AUX_BACK", "Back", 2), ("AUX_LEFT", "Left", 2), ("AUX_RIGHT", "Right", 2)]
 FLASH, GAME_OVER, VICTORY, SNOWBALL, HIT = 500, 501, 502, 505, 510
 WRENCH = 540
 HEALTH_BAR_POINTER, HEALTH_BAR = 545, 546  # Red, yellow and green

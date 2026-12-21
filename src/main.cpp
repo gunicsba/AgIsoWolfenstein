@@ -105,6 +105,41 @@ static bool is_running(const Options &options)
 	return running;
 }
 
+#ifdef _WIN32
+static void press_keys(VTGameClient &gameClient)
+{
+	for (const char key : ControlWindow::read_keys())
+	{
+		const bool isPressed = (key >= 'A') && (key <= 'Z');
+
+		switch (isPressed ? key : (key - 'a' + 'A'))
+		{
+			case 'W':
+				gameClient.press_button(VTGameClient::Button::Forward, isPressed);
+				break;
+			case 'S':
+				gameClient.press_button(VTGameClient::Button::Back, isPressed);
+				break;
+			case 'A':
+				gameClient.press_button(VTGameClient::Button::Left, isPressed);
+				break;
+			case 'D':
+				gameClient.press_button(VTGameClient::Button::Right, isPressed);
+				break;
+			case 'F':
+				gameClient.press_button(VTGameClient::Button::Fire, isPressed);
+				break;
+			default:
+				break;
+		}
+		if (isPressed)
+		{
+			LOG_INFO("[Game]: Key " + std::string(1, key));
+		}
+	}
+}
+#endif
+
 int main(int argc, char **argv)
 {
 #ifdef _WIN32
@@ -180,6 +215,12 @@ int main(int argc, char **argv)
 		std::this_thread::sleep_for(std::chrono::milliseconds(20));
 		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - lastUpdate);
 		lastUpdate += elapsed;
+#ifdef _WIN32
+		if (options.stopWithWindow)
+		{
+			press_keys(gameClient);
+		}
+#endif
 		gameClient.update(static_cast<std::uint32_t>(elapsed.count()));
 	}
 

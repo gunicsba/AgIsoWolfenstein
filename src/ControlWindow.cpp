@@ -29,7 +29,7 @@ int ControlWindow::run()
 	font = CreateFontIndirectA(&metrics.lfMessageFont);
 
 	const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-	RECT area = { 0, 0, scale(460), scale(330) };
+	RECT area = { 0, 0, scale(460), scale(350) };
 	AdjustWindowRect(&area, style, FALSE);
 	window = CreateWindowExA(WS_EX_CONTROLPARENT, type.lpszClassName, "AgIsoWolfenstein " GAME_VERSION, style, CW_USEDEFAULT, CW_USEDEFAULT, area.right - area.left, area.bottom - area.top, nullptr, nullptr, type.hInstance, nullptr);
 	if (nullptr == window)
@@ -50,7 +50,7 @@ int ControlWindow::run()
 	MSG message = {};
 	while (GetMessageA(&message, nullptr, 0, 0) > 0)
 	{
-		if (!IsDialogMessageA(window, &message))
+		if (!send_key(message) && !IsDialogMessageA(window, &message))
 		{
 			TranslateMessage(&message);
 			DispatchMessageA(&message);
@@ -58,6 +58,19 @@ int ControlWindow::run()
 	}
 	DeleteObject(font);
 	return 0;
+}
+
+std::string ControlWindow::read_keys()
+{
+	const HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+	char keys[64];
+	DWORD length = 0;
+
+	if (!PeekNamedPipe(input, nullptr, 0, nullptr, &length, nullptr) || (0 == length) || !ReadFile(input, keys, sizeof(keys), &length, nullptr))
+	{
+		length = 0;
+	}
+	return std::string(keys, length);
 }
 
 bool ControlWindow::is_stop_requested()
@@ -79,6 +92,12 @@ LRESULT CALLBACK ControlWindow::on_message(HWND window, UINT message, WPARAM wPa
 			case WM_TIMER:
 				self->on_timer();
 				return 0;
+			case WM_ACTIVATE:
+				if (WA_INACTIVE == LOWORD(wParam))
+				{
+					self->release_keys();
+				}
+				break;
 			case WM_CLOSE:
 				self->save_settings();
 				self->stop_game();
@@ -126,7 +145,8 @@ void ControlWindow::create_controls()
 	add_control("BUTTON", "Start", BS_DEFPUSHBUTTON | WS_TABSTOP, 105, 104, 90, 28, StartButton);
 	add_control("BUTTON", "Stop", WS_TABSTOP, 203, 104, 90, 28, StopButton);
 	add_control("STATIC", "", SS_ENDELLIPSIS, 303, 110, 145, 20, StatusText);
-	add_control("EDIT", "", WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 12, 144, 436, 174, LogText);
+	add_control("EDIT", "", WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL, 12, 166, 436, 172, LogText);
+	add_control("STATIC", "While this window is active: arrows or WASD to move, Space to shoot", 0, 12, 142, 436, 20, KeysText);
 }
 
 void ControlWindow::on_command(int id, int notification)
@@ -165,6 +185,57 @@ void ControlWindow::on_timer()
 	{
 		close_game();
 		show_state("Stopped");
+	}
+}
+
+char ControlWindow::get_key(WPARAM virtualKey)
+{
+	switch (virtualKey)
+	{
+		case VK_UP:
+		case 'W':
+			return 'W';
+		case VK_DOWN:
+		case 'S':
+			return 'S';
+		case VK_LEFT:
+		case 'A':
+			return 'A';
+		case VK_RIGHT:
+		case 'D':
+			return 'D';
+		case VK_SPACE:
+			return 'F';
+		default:
+			return 0;
+	}
+}
+
+bool ControlWindow::send_key(const MSG &message)
+{
+	constexpr LPARAM WAS_DOWN = 1 << 30;
+	const bool isPressed = WM_KEYDOWN == message.message;
+	const char key = (isPressed || (WM_KEYUP == message.message)) ? get_key(message.wParam) : 0;
+
+	if ((0 == key) || (nullptr == keyPipe))
+	{
+		return false;
+	}
+	if (!isPressed || (0 == (message.lParam & WAS_DOWN)))
+	{
+		const char data = isPressed ? key : static_cast<char>(key + ('a' - 'A'));
+		DWORD written = 0;
+		WriteFile(keyPipe, &data, 1, &written, nullptr);
+	}
+	return true;
+}
+
+void ControlWindow::release_keys()
+{
+	if (nullptr != keyPipe)
+	{
+		DWORD written = 0;
+		WriteFile(keyPipe, "wasdf", 5, &written, nullptr);
 	}
 }
 
@@ -217,6 +288,7 @@ void ControlWindow::show_state(const std::string &status)
 	EnableWindow(GetDlgItem(window, InterfaceEdit), !isRunning);
 	EnableWindow(GetDlgItem(window, StartButton), !isRunning);
 	EnableWindow(GetDlgItem(window, StopButton), isRunning && (0 == stopTime_ms));
+	SetFocus(window); // A disabled control would keep the focus, and lose the keys
 }
 
 void ControlWindow::start_game()
@@ -237,9 +309,9 @@ void ControlWindow::start_game()
 	SECURITY_ATTRIBUTES inherited = { sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE };
 	HANDLE input = nullptr;
 	HANDLE output = nullptr;
-	CreatePipe(&input, &stopPipe, &inherited, 0);
+	CreatePipe(&input, &keyPipe, &inherited, 0);
 	CreatePipe(&logPipe, &output, &inherited, 0);
-	SetHandleInformation(stopPipe, HANDLE_FLAG_INHERIT, 0);
+	SetHandleInformation(keyPipe, HANDLE_FLAG_INHERIT, 0);
 	SetHandleInformation(logPipe, HANDLE_FLAG_INHERIT, 0);
 
 	STARTUPINFOA startup = {};
@@ -272,8 +344,8 @@ void ControlWindow::stop_game()
 	if ((nullptr != process) && (0 == stopTime_ms))
 	{
 		stopTime_ms = GetTickCount64();
-		CloseHandle(stopPipe);
-		stopPipe = nullptr;
+		CloseHandle(keyPipe);
+		keyPipe = nullptr;
 		show_state("Stopping...");
 	}
 }
@@ -284,7 +356,7 @@ void ControlWindow::close_game()
 	{
 		TerminateProcess(process, 1); // Does nothing if it has ended
 	}
-	for (HANDLE *handle : { &process, &stopPipe, &logPipe })
+	for (HANDLE *handle : { &process, &keyPipe, &logPipe })
 	{
 		if (nullptr != *handle)
 		{
