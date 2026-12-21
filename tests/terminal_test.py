@@ -13,6 +13,8 @@ import time
 program = os.path.abspath(sys.argv[1])
 hub = socket.create_server(("127.0.0.1", 0))
 connections = []
+output = []
+HUB_ANSWER = b"\x43\x02\x56\x04\x13\x0d"  # To the question the driver asks at the start
 
 
 def accept():
@@ -24,16 +26,20 @@ def accept():
 
 def read(connection):
     try:
-        while connection.recv(4096):
-            pass
+        while True:
+            request = connection.recv(4096)
+            if not request:
+                break
+            if b"\x56" in request[:4]:
+                connection.sendall(HUB_ANSWER)
     except OSError:
         pass
 
 
 def drain():
     try:
-        while os.read(master, 4096):
-            pass
+        while True:
+            output.append(os.read(master, 4096))
     except OSError:
         pass
 
@@ -53,7 +59,7 @@ game = subprocess.Popen([program, "--interface", "127.0.0.1:%d" % hub.getsocknam
                         stdin=slave, stdout=slave, stderr=slave, cwd="/", preexec_fn=take_terminal)
 threading.Thread(target=drain, daemon=True).start()
 time.sleep(5)
-assert game.poll() is None, "the game stopped with %s" % game.returncode
+assert game.poll() is None, "the game stopped with %s: %s" % (game.returncode, output)
 for keys in (b"w", b"\x1b[B", b"\x1bOD", b"\x1b[1;5C", b" "):
     os.write(master, keys)
     time.sleep(0.4)
