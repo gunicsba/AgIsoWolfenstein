@@ -1,6 +1,8 @@
 #include "VTGameClient.hpp"
 #include "ObjectIDs.hpp"
 
+#include "isobus/isobus/can_stack_logger.hpp"
+
 #include <algorithm>
 #include <array>
 #include <ctime>
@@ -145,14 +147,13 @@ void VTGameClient::update(std::uint32_t elapsed_ms)
 	forget_old_move(elapsed_ms);
 	if (game.take_pickup_event())
 	{
-		vt->send_execute_macro(ids::MACRO_PICK_UP);
+		vt->send_control_audio_signal(2, 1200, 50, 30);
 	}
 
 	const int hitSide = game.tick(elapsed_ms);
 	if (hitSide >= 0)
 	{
-		vt->send_execute_macro(static_cast<std::uint16_t>(ids::MACRO_HIT + hitSide));
-		hitTime_ms = HIT_TIME_MS;
+		show_hit(hitSide);
 	}
 	draw_changes();
 	renderer.update(elapsed_ms);
@@ -165,7 +166,15 @@ void VTGameClient::start()
 	const bool hasTwoColumns = (0 == (keys % 2)) && (keys >= 2 * LEAST_KEY_ROWS) && (keys <= 2 * MOST_KEY_ROWS);
 
 	vt->send_change_softkey_mask(VirtualTerminalClient::MaskType::DataMask, ids::DATA_MASK, static_cast<std::uint16_t>(hasTwoColumns ? (ids::KEY_MASK_ROWS + keys / 2) : ids::KEY_MASK));
-	vt->send_execute_macro(ids::MACRO_INIT);
+	for (const auto objectID : { ids::GAME_OVER, ids::VICTORY })
+	{
+		vt->send_hide_show_object(objectID, VirtualTerminalClient::HideShowObjectCommand::HideObject);
+	}
+	for (int side = 0; side < 4; side++)
+	{
+		vt->send_hide_show_object(static_cast<std::uint16_t>(ids::HIT + side), VirtualTerminalClient::HideShowObjectCommand::HideObject);
+	}
+	vt->send_change_numeric_value(ids::SHOT_POINTER, isobus::NULL_OBJECT_ID);
 	send_theme();
 	renderer.reset();
 	lastView.clear();
@@ -175,6 +184,26 @@ void VTGameClient::start()
 	shownDate.clear();
 	hitTime_ms = 0;
 	shotPicturesLeft = 0;
+
+	LOG_INFO("[Game]: The VT has version " + std::to_string(static_cast<int>(vt->get_connected_vt_version()) + 2) + ", " + std::to_string(keys) + " soft keys and a data mask of " + std::to_string(vt->get_number_x_pixels()) + " pixels");
+}
+
+void VTGameClient::show_hit(int side)
+{
+	const auto objectID = static_cast<std::uint16_t>(ids::HIT + side);
+
+	LOG_INFO("[Game]: Hit from side " + std::to_string(side) + ", health " + std::to_string(game.get_health()));
+	if ((hitTime_ms > 0) && (objectID != shownHit))
+	{
+		vt->send_hide_show_object(shownHit, VirtualTerminalClient::HideShowObjectCommand::HideObject);
+	}
+	if ((0 == hitTime_ms) || (objectID != shownHit))
+	{
+		vt->send_hide_show_object(objectID, VirtualTerminalClient::HideShowObjectCommand::ShowObject);
+	}
+	vt->send_control_audio_signal(2, 740, 90, 50);
+	shownHit = objectID;
+	hitTime_ms = HIT_TIME_MS;
 }
 
 void VTGameClient::update_hit(std::uint32_t elapsed_ms)
@@ -184,31 +213,30 @@ void VTGameClient::update_hit(std::uint32_t elapsed_ms)
 		hitTime_ms -= std::min(hitTime_ms, elapsed_ms);
 		if (0 == hitTime_ms)
 		{
-			vt->send_execute_macro(ids::MACRO_HIT_OFF);
+			vt->send_hide_show_object(shownHit, VirtualTerminalClient::HideShowObjectCommand::HideObject);
 		}
 	}
 }
 
 void VTGameClient::start_shot()
 {
-	switch (game.get_theme())
+	std::uint16_t frequency_hz = 220;
+
+	firstShotPicture = ids::FLASH;
+	shotTime_ms = FLASH_TIME_MS;
+	shotPictures = 1;
+	if (Game::Theme::Scarecrows != game.get_theme())
 	{
-		case Game::Theme::Snowballs:
-			vt->send_execute_macro(ids::MACRO_THROW);
-			firstShotPicture = ids::SNOWBALL;
-			break;
-		case Game::Theme::Wrenches:
-			vt->send_execute_macro(ids::MACRO_THROW_WRENCH);
-			firstShotPicture = ids::WRENCH;
-			break;
-		default:
-			vt->send_execute_macro(ids::MACRO_FIRE);
-			shotTime_ms = FLASH_TIME_MS;
-			shotPicturesLeft = 1;
-			return;
+		const bool isWrench = Game::Theme::Wrenches == game.get_theme();
+		firstShotPicture = isWrench ? ids::WRENCH : ids::SNOWBALL;
+		frequency_hz = isWrench ? 880 : 520;
+		shotTime_ms = THROW_TIME_MS;
+		shotPictures = THROW_PICTURES;
 	}
-	shotTime_ms = THROW_TIME_MS;
-	shotPicturesLeft = THROW_PICTURES;
+	shotPicturesLeft = shotPictures;
+	LOG_INFO("[Game]: Shot, ammunition " + std::to_string(game.get_ammo()) + ", enemies " + std::to_string(game.get_enemies_alive()));
+	vt->send_change_numeric_value(ids::SHOT_POINTER, firstShotPicture);
+	vt->send_control_audio_signal(1, frequency_hz, 70, 0);
 }
 
 void VTGameClient::update_shot(std::uint32_t elapsed_ms)
@@ -220,7 +248,7 @@ void VTGameClient::update_shot(std::uint32_t elapsed_ms)
 		{
 			shotPicturesLeft--;
 			shotTime_ms = THROW_TIME_MS;
-			vt->send_change_numeric_value(ids::SHOT_POINTER, (shotPicturesLeft > 0) ? static_cast<std::uint32_t>(firstShotPicture + THROW_PICTURES - shotPicturesLeft) : isobus::NULL_OBJECT_ID);
+			vt->send_change_numeric_value(ids::SHOT_POINTER, (shotPicturesLeft > 0) ? static_cast<std::uint32_t>(firstShotPicture + shotPictures - shotPicturesLeft) : isobus::NULL_OBJECT_ID);
 		}
 	}
 }
@@ -321,6 +349,7 @@ void VTGameClient::run_move(Game::Action action)
 		lastView = game.get_view();
 		renderer.show(lastView, time_ms);
 		isNextStepPrepared = false;
+		LOG_INFO("[Game]: Player at " + std::to_string(game.get_x()) + "," + std::to_string(game.get_y()) + ", direction " + std::to_string(game.get_direction() * 30) + ", " + std::to_string(views.size() + 1) + " views, the last with " + std::to_string(lastView.size()) + " drawings and " + std::to_string(game.get_enemies_in_view()) + " enemies");
 	}
 }
 

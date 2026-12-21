@@ -46,6 +46,7 @@ static void test_rules()
 		game.act(Game::Action::TurnLeft);
 	}
 	check(is_drawn(game, SlotKind::Enemy, 2), "the enemy is seen two cells ahead");
+	check(1 == game.get_enemies_in_view(), "the enemy is counted in the view");
 	check(0 == game.tick(2000), "the shot comes from ahead");
 	check(84 == game.get_health(), "both shots hurt");
 

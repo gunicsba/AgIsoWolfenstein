@@ -78,6 +78,8 @@ public:
 	int get_health() const;
 	int get_ammo() const;
 	int get_enemies_alive() const;
+	/// @returns How many living enemies are drawn in the view of the player
+	int get_enemies_in_view() const;
 	int get_x() const;
 	int get_y() const;
 	int get_direction() const;
@@ -132,6 +134,7 @@ private:
 	double get_bearing(int x, int y) const;
 	double get_distance(int x, int y) const;
 	const Enemy *find_enemy(int x, int y) const;
+	static bool is_living_enemy_in(const Slot &slot, const std::vector<std::uint16_t> &view);
 	bool is_drawn(SlotKind kind, int x, int y) const;
 
 	std::vector<std::string> map;

@@ -56,7 +56,7 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 
 ## Találatjelzés
 
-Piros sáv azon az oldalon, ahonnan a lövés jött, és két sípolás, egyetlen makróval. Alarm Mask azért nem lett, mert az eltakarná a játékot épp akkor, amikor lőnek ránk.
+Piros sáv azon az oldalon, ahonnan a lövés jött, és két sípolás. Alarm Mask azért nem lett, mert az eltakarná a játékot épp akkor, amikor lőnek ránk.
 
 ## A nyitott kérdések válaszai
 
@@ -64,7 +64,7 @@ Az AgIsoVirtualTerminal és az AgIsoStack++ kódja alapján (2026 december):
 
 - **VT-verzió:** beállítható, 2-től 6-ig.
 - **Pool-méret:** az AgIsoVirtualTerminal nem korlátozza, a memória-lekérdezésre mindig igennel felel. Más VT-knél ez szűkebb lehet.
-- **Hide/Show és Execute Macro:** mindkettő támogatott, makróban is.
+- **Execute Macro:** nem használjuk, mert csak a 4-es VT-verziótól létezik (F.48). A régebbi terminál nem válaszol rá, és ilyenkor a stack 1,5 másodpercig semmit sem küld.
 - **Színpaletta:** a Colour Map objektum támogatott. A játék a szabványos palettát használja.
 - **Graphics Context:** az AgIsoVirtualTerminal nem hirdeti támogatottként, ezért közvetlen rajzolásra nem lehet építeni.
 - **Makró-méret:** a hossz 16 bites, tehát legfeljebb 65535 bájt. Egy Hide/Show 8 bájt. Egymásba legfeljebb 16 makró ágyazható.

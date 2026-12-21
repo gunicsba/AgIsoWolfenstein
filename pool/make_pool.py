@@ -22,8 +22,6 @@ KEYS = [("KEY_FORWARD", "Fwd"), ("KEY_BACK", "Back"), ("KEY_LEFT", "Left"), ("KE
 KEY_ROWS = [("KEY_LEFT", "KEY_RIGHT"), ("KEY_FORWARD", "KEY_BACK"), ("KEY_FIRE", "KEY_FIRE_2"), ("KEY_THEME", "KEY_NEW_GAME")]
 MOST_KEY_ROWS = 8
 AUX = [("AUX_MOVE", "Move", 3), ("AUX_TURN", "Turn", 3), ("AUX_FIRE", "FIRE", 2)]
-# Execute Macro has one byte for the ID
-MACRO_INIT, MACRO_FIRE, MACRO_THROW, MACRO_PICK_UP, MACRO_THROW_WRENCH, MACRO_HIT, MACRO_HIT_OFF = 1, 2, 3, 4, 5, 10, 14
 FLASH, GAME_OVER, VICTORY, SNOWBALL, HIT = 500, 501, 502, 505, 510
 WRENCH = 540
 # Themes: 0 = Halloween, shooting at scarecrows, 1 = Christmas, throwing snowballs at a green grump,
@@ -141,21 +139,9 @@ class Pool:
     def container(self, object_id, w, h, hidden, children):
         self.add(object_id, 3, struct.pack("<HHBBB", w, h, hidden, len(children), 0) + children_bytes(children))
 
-    def macro(self, object_id, commands):
-        data = b"".join(commands)
-        self.add(object_id, 28, struct.pack("<H", len(data)) + data)
-
 
 def children_bytes(children):
     return b"".join(struct.pack("<Hhh", *child) for child in children)
-
-
-def hide_show(object_id, show):
-    return struct.pack("<BHB4s", 0xA0, object_id, show, b"\xff" * 4)
-
-
-def set_value(object_id, value):
-    return struct.pack("<BHBI", 0xA8, object_id, 0xFF, value)
 
 
 def clip_edge(points, axis, limit, keep_less):
@@ -512,22 +498,6 @@ def add_keys(pool):
         pool.add(object_id, 4, struct.pack(f"<BBB{len(order)}H", 7, len(order), 0, *order))
 
 
-def add_macros(pool):
-    hits = [HIT + i for i in range(4)]
-
-    def tone(activations, frequency, on_ms, off_ms):
-        return struct.pack("<BBHHH", 0xA3, activations, frequency, on_ms, off_ms)
-
-    pool.macro(MACRO_INIT, [hide_show(i, 0) for i in hits + [GAME_OVER, VICTORY]] + [set_value(SHOT_POINTER, NULL)])
-    pool.macro(MACRO_FIRE, [set_value(SHOT_POINTER, FLASH), tone(1, 220, 80, 0)])
-    pool.macro(MACRO_THROW, [set_value(SHOT_POINTER, SNOWBALL), tone(1, 520, 60, 0)])
-    pool.macro(MACRO_THROW_WRENCH, [set_value(SHOT_POINTER, WRENCH), tone(1, 880, 60, 0)])
-    pool.macro(MACRO_PICK_UP, [tone(2, 1200, 50, 30)])
-    for i, object_id in enumerate(hits):
-        pool.macro(MACRO_HIT + i, [hide_show(object_id, 1), tone(2, 740, 90, 50)])
-    pool.macro(MACRO_HIT_OFF, [hide_show(i, 0) for i in hits])
-
-
 def play_time(pool, x, y):
     font = pool.font(1, 5)
     return [pool.text(x, y + 4, 64, 16, "TIME", pool.font(cube(3, 3, 3), 4)), pool.number(x + 76, y, 34, 24, VAR_MINUTES, font, 3),
@@ -577,7 +547,6 @@ def build(shown, theme):
     for i, (_, label, function_type) in enumerate(AUX):
         children = key_designator(pool, label)
         pool.add(600 + i, 31, struct.pack("<BBB", 7, function_type, len(children)) + children_bytes(children))
-    add_macros(pool)
 
     icon = [pool.text(0, 18, KEY, 24, "WOLF", pool.font(12, 3), 1)]
     pool.add(WORKING_SET, 0, struct.pack("<BBHBBB", 0, 1, DATA_MASK, len(icon), 0, 1) + children_bytes(icon) + b"en")
@@ -588,9 +557,7 @@ def write_header(phases):
     ids = {"DATA_MASK": DATA_MASK, "KEY_MASK": KEY_MASK, "KEY_MASK_ROWS": KEY_MASK_ROWS,
            "VAR_HEALTH": VAR_HEALTH, "VAR_AMMO": VAR_AMMO, "VAR_ENEMIES": VAR_ENEMIES,
            "VAR_MINUTES": VAR_MINUTES, "VAR_SECONDS": VAR_SECONDS, "DATE": DATE,
-           "MACRO_INIT": MACRO_INIT, "MACRO_FIRE": MACRO_FIRE, "MACRO_THROW": MACRO_THROW, "MACRO_THROW_WRENCH": MACRO_THROW_WRENCH,
-           "MACRO_PICK_UP": MACRO_PICK_UP,
-           "MACRO_HIT": MACRO_HIT, "MACRO_HIT_OFF": MACRO_HIT_OFF,
+           "HIT": HIT,
            "GAME_OVER": GAME_OVER, "VICTORY": VICTORY, "FRAME_POINTER": FRAME_POINTER,
            "FLASH": FLASH, "SNOWBALL": SNOWBALL, "WRENCH": WRENCH, "SHOT_POINTER": SHOT_POINTER, "WEAPON_POINTER": WEAPON_POINTER,
            "WEAPON": WEAPON, "BACKGROUND_POINTER": BACKGROUND_POINTER, "BACKGROUND": BACKGROUND,

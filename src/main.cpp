@@ -1,9 +1,10 @@
 #include "CanAdapters.hpp"
+#include "CommandMonitor.hpp"
 #include "ControlWindow.hpp"
+#include "GameLogger.hpp"
 #include "ObjectIDs.hpp"
 #include "VTGameClient.hpp"
 
-#include "console_logger.cpp"
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
 #include "isobus/isobus/can_network_manager.hpp"
 #include "isobus/utility/iop_file_interface.hpp"
@@ -133,10 +134,13 @@ int main(int argc, char **argv)
 		return 2;
 	}
 
+	static GameLogger logger; // The threads of the CAN stack may log until the end
 	isobus::CANStackLogger::set_can_stack_logger_sink(&logger);
 	isobus::CANStackLogger::set_log_level(isobus::CANStackLogger::LoggingLevel::Info);
+	LOG_INFO("[Game]: AgIsoWolfenstein " GAME_VERSION ", " + options.driver + " " + options.interfaceName);
 	isobus::CANHardwareInterface::set_number_of_can_channels(1);
 	isobus::CANHardwareInterface::assign_can_channel_frame_handler(0, canDriver);
+	CommandMonitor commandMonitor;
 	if (!isobus::CANHardwareInterface::start() || !canDriver->get_is_valid())
 	{
 		std::cerr << "Failed to open " << options.driver << " " << options.interfaceName << std::endl;

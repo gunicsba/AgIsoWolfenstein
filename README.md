@@ -82,6 +82,8 @@ AUX-N needs a VT with an assignment screen. The soft keys always work.
 | `src/SceneRenderer.cpp` | Prepares each view in a hidden frame and swaps the frames |
 | `release/readme.txt` | The instructions in the released zip |
 | `src/ControlWindow.cpp` | The window on Windows. It runs the game as a second process |
+| `src/CommandMonitor.cpp` | Logs the commands the VT doesn't answer, or answers slowly |
+| `src/GameLogger.cpp` | Writes the log to the window or terminal and to `log.txt` |
 | `src/VTGameClient.cpp` | VT input to actions, game state to VT commands |
 | `tests/game_test.cpp` | Tests the rules and that every view fits in a frame |
 | `docs/terv.md` | Design notes (Hungarian) |

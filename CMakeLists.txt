@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(
   AgIsoWolfenstein
-  VERSION 0.1.3
+  VERSION 0.1.4
   LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -40,10 +40,9 @@ find_package(Threads REQUIRED)
 
 add_executable(
   AgIsoWolfenstein
-  src/main.cpp src/CanAdapters.cpp src/Game.cpp src/SceneRenderer.cpp
+  src/main.cpp src/CanAdapters.cpp src/CommandMonitor.cpp
+  src/GameLogger.cpp src/Game.cpp src/SceneRenderer.cpp
   src/VTGameClient.cpp src/VectorCanPlugin.cpp src/ControlWindow.cpp)
-target_include_directories(AgIsoWolfenstein
-                           PRIVATE ${can_stack_SOURCE_DIR}/examples/common)
 target_link_libraries(
   AgIsoWolfenstein PRIVATE isobus::Isobus isobus::HardwareIntegration
                             isobus::Utility Threads::Threads)

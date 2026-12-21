@@ -63,7 +63,6 @@ private:
 	HANDLE stopPipe = nullptr; ///< The game stops when this is closed
 	HANDLE logPipe = nullptr;
 	ULONGLONG stopTime_ms = 0; ///< When the game was asked to stop
-	bool isInColourCode = false; ///< The log of the CAN stack has colours for a terminal
 };
 
 #endif

@@ -254,7 +254,6 @@ void ControlWindow::start_game()
 	CloseHandle(output);
 
 	stopTime_ms = 0;
-	isInColourCode = false;
 	if (isStarted)
 	{
 		CloseHandle(information.hThread);
@@ -309,21 +308,7 @@ void ControlWindow::read_log()
 		{
 			break;
 		}
-		for (DWORD i = 0; i < length; i++)
-		{
-			if (isInColourCode)
-			{
-				isInColourCode = 'm' != data[i];
-			}
-			else if ('\033' == data[i])
-			{
-				isInColourCode = true;
-			}
-			else
-			{
-				text += data[i];
-			}
-		}
+		text.append(data, length);
 	}
 	if (!text.empty())
 	{

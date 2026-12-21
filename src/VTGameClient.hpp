@@ -58,6 +58,7 @@ private:
 	void change_theme();
 	void send_theme();
 	void draw_changes();
+	void show_hit(int side);
 	void update_hit(std::uint32_t elapsed_ms);
 	void show_message(std::uint16_t objectID, bool visible, bool &isShown);
 	void send_date();
@@ -83,9 +84,11 @@ private:
 	int shownSeconds = -1;
 	std::string shownDate;
 	std::uint32_t shotTime_ms = 0; ///< Until the next picture of the shot
+	int shotPictures = 1;
 	int shotPicturesLeft = 0;
 	std::uint16_t firstShotPicture = ids::SNOWBALL;
 	std::atomic_bool isThemeChangeRequested{ false };
 	std::uint32_t hitTime_ms = 0;
+	std::uint16_t shownHit = ids::HIT;
 	bool wasConnected = false;
 };

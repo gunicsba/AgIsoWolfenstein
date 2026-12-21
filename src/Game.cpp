@@ -420,6 +420,23 @@ int Game::get_ammo() const
 	return ammo;
 }
 
+int Game::get_enemies_in_view() const
+{
+	const auto view = get_view();
+	const auto &slots = SLOTS[FIRST_PHASE[direction % DIRECTIONS_PER_QUARTER]];
+
+	return static_cast<int>(std::count_if(slots.begin(), slots.end(), [&view](const Slot &slot) { return is_living_enemy_in(slot, view); }));
+}
+
+bool Game::is_living_enemy_in(const Slot &slot, const std::vector<std::uint16_t> &view)
+{
+	// The drawings of all the themes and colours follow each other
+	const int drawings = static_cast<int>(Theme::Wrenches) + NUMBER_OF_OVERALLS;
+
+	return (SlotKind::Enemy == slot.kind) &&
+	  std::any_of(view.begin(), view.end(), [&](std::uint16_t objectID) { return (objectID >= slot.objectID) && (objectID < slot.objectID + drawings); });
+}
+
 int Game::get_enemies_alive() const
 {
 	int count = 0;

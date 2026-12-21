@@ -38,7 +38,8 @@ A red bar shows which side you were hit from.
 An AUX-N joystick works too, if the VT can assign it.
 
 IF IT DOESN'T WORK
-The reason is in the lower part of the window.
+The reason is in the lower part of the window, and in log.txt next to the exe.
+Send log.txt if you report a problem.
 AgIsoWolfenstein.exe --help lists the options for the command line.
 
 
@@ -80,5 +81,6 @@ Piros sáv mutatja, melyik oldalról találtak el.
 AUX-N joystickkal is megy, ha a VT-n hozzá lehet rendelni.
 
 HA NEM MŰKÖDIK
-Az ablak alsó részében ott az oka.
+Az ablak alsó részében ott az oka, és az exe melletti log.txt-ben is.
+Ha hibát jelzel, küldd el a log.txt-t.
 Az AgIsoWolfenstein.exe --help kiírja a parancssori kapcsolókat.

@@ -15,13 +15,7 @@ namespace ids
 	constexpr std::uint16_t VAR_MINUTES = 403;
 	constexpr std::uint16_t VAR_SECONDS = 404;
 	constexpr std::uint16_t DATE = 405;
-	constexpr std::uint16_t MACRO_INIT = 1;
-	constexpr std::uint16_t MACRO_FIRE = 2;
-	constexpr std::uint16_t MACRO_THROW = 3;
-	constexpr std::uint16_t MACRO_THROW_WRENCH = 5;
-	constexpr std::uint16_t MACRO_PICK_UP = 4;
-	constexpr std::uint16_t MACRO_HIT = 10;
-	constexpr std::uint16_t MACRO_HIT_OFF = 14;
+	constexpr std::uint16_t HIT = 510;
 	constexpr std::uint16_t GAME_OVER = 501;
 	constexpr std::uint16_t VICTORY = 502;
 	constexpr std::uint16_t FRAME_POINTER = 310;
