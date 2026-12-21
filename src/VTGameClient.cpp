@@ -167,7 +167,8 @@ void VTGameClient::update_axis(Axis &axis, std::uint32_t elapsed_ms, std::uint32
 	const int position = axis.position;
 
 	axis.heldTime_ms += elapsed_ms;
-	if ((position != axis.lastPosition) || (axis.heldTime_ms >= repeat_ms))
+	// The repeated move waits here for the last one to be drawn. In the queue it would get too old.
+	if ((position != axis.lastPosition) || ((axis.heldTime_ms >= repeat_ms) && renderer.get_is_idle()))
 	{
 		axis.heldTime_ms = 0;
 		axis.lastPosition = position;
@@ -381,8 +382,7 @@ void VTGameClient::run_move(Game::Action action)
 	const bool isFullStep = Game::Step::Full == game.get_last_step();
 	const bool hasTurned = before.get_direction() != game.get_direction();
 
-	// A slanted step is 2.2 times as long. While a key is held, a straight one takes MOVE_REPEAT_MS, so this makes them about as fast
-	const std::uint32_t time_ms = (isFullStep && game.is_slanted()) ? SLANTED_STEP_TIME_MS : STEP_TIME_MS;
+	const std::uint32_t time_ms = hasTurned ? TURN_TIME_MS : ((isFullStep && game.is_slanted()) ? SLANTED_STEP_TIME_MS : STEP_TIME_MS);
 
 	// Going back or left is going forward or right from the new place, played in reverse
 	std::vector<SceneRenderer::View> views;

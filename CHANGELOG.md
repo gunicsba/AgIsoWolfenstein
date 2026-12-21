@@ -2,6 +2,10 @@
 
 The text of each version is also the text of its release.
 
+## 0.1.7
+
+- Slanted and straight steps are equally fast now, and walking with a held key is even.
+
 ## 0.1.6
 
 - Slanted steps are slower, about as fast as straight ones while a key is held.

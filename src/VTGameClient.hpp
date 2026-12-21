@@ -45,8 +45,9 @@ private:
 	static constexpr std::uint16_t AXIS_HIGH = 48000; ///< About 75 % of 0xFAFF
 	static constexpr std::uint32_t MOVE_REPEAT_MS = 250;
 	static constexpr std::uint32_t TURN_REPEAT_MS = 300;
-	static constexpr std::uint32_t STEP_TIME_MS = 60; ///< For each view of a move
-	static constexpr std::uint32_t SLANTED_STEP_TIME_MS = 150;
+	static constexpr std::uint32_t TURN_TIME_MS = 60; ///< For each view of a turn
+	static constexpr std::uint32_t STEP_TIME_MS = 120; ///< For each of the three views of a step
+	static constexpr std::uint32_t SLANTED_STEP_TIME_MS = 210; ///< For each of the four views of a step that is 2.2 times as long
 	static constexpr std::uint32_t FLASH_TIME_MS = 120;
 	static constexpr std::uint32_t THROW_TIME_MS = 80; ///< For each of its three pictures
 	static constexpr int THROW_PICTURES = 3;
