@@ -1,6 +1,6 @@
 name: Build
 
-# Every push is built. A tag like v0.1.0 also publishes a release with the Windows program
+# Every push is built. A tag like v0.1.0 also publishes a release with the programs
 on:
   push:
   pull_request:
@@ -36,9 +36,41 @@ jobs:
           name: windows-x64
           path: "*.zip"
 
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-22.04
+          - name: macos
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --parallel 4
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+      - name: Package
+        run: |
+          name="AgIsoWolfenstein-$(echo "$GITHUB_REF_NAME" | tr / -)-${{ matrix.name }}"
+          mkdir "$name"
+          cp build/AgIsoWolfenstein build/wolf.iop release/readme.txt LICENSE "$name"
+          "$name/AgIsoWolfenstein" --help
+          tar -czf "$name.tar.gz" "$name"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: "*.tar.gz"
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: windows
+    needs: [windows, unix]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -46,11 +78,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          name: windows-x64
+          merge-multiple: true
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           sh release/notes.sh "$GITHUB_REF_NAME" > notes.md
-          gh release create "$GITHUB_REF_NAME" ./*.zip --title "AgIsoWolfenstein $GITHUB_REF_NAME" --notes-file notes.md
+          gh release create "$GITHUB_REF_NAME" ./*.zip ./*.tar.gz --title "AgIsoWolfenstein $GITHUB_REF_NAME" --notes-file notes.md

@@ -2,6 +2,10 @@
 
 The text of each version is also the text of its release.
 
+## 0.1.8
+
+- Programs for Linux (x64) and macOS (Apple and Intel). They run in a terminal, without the window, and the keyboard works there too. No one has played on them yet, so please report how it goes.
+
 ## 0.1.7
 
 - Slanted and straight steps are equally fast now, and walking with a held key is even.

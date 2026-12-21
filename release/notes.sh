@@ -8,7 +8,7 @@ if [ -z "$(printf %s "$notes" | tr -d '[:space:]')" ]; then
 fi
 printf '%s\n\n' "$notes"
 cat <<END
-**To play:** unpack the whole zip, start a Virtual Terminal on the same CAN bus, then start \`AgIsoWolfenstein.exe\`. The details are in \`readme.txt\`.
+**To play:** unpack the whole archive, start a Virtual Terminal on the same CAN bus, then start \`AgIsoWolfenstein.exe\` on Windows, or \`./AgIsoWolfenstein\` in a terminal on Linux and macOS. The details are in \`readme.txt\`.
 
 Only for a test bus or a virtual bus. Don't connect it to a tractor.
 END

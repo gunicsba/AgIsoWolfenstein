@@ -16,15 +16,24 @@ License: WTFPL, see the LICENSE file.
 ONLY for a test bus or a virtual bus. Don't connect it to a tractor!
 
 HOW TO START IT
-1. Unpack the whole zip. wolf.iop has to stay next to the exe.
+1. Unpack everything. wolf.iop has to stay next to the program.
 2. Start a VT, for example AgIsoVirtualTerminal, on the same CAN bus.
-3. Start AgIsoWolfenstein.exe.
+3. Start AgIsoWolfenstein.exe. (Linux and Mac: see below.)
 4. Choose the CAN adapter and its address or number, and press Start.
    Proemion hub: localhost:30006 or <IP>:<port>
    PEAK: 1 is the first one. candleLight, Vector and Kvaser: 0 is the first one.
    The adapter's own driver has to be installed, if it needs one.
 5. Choose the game on the VT, if it doesn't appear by itself.
    The first upload takes a while, the VT stores it for the next time.
+
+LINUX AND MAC
+There is no window, start the game in a terminal, in its folder:
+   ./AgIsoWolfenstein --interface <IP>:<port>             Proemion hub
+   ./AgIsoWolfenstein --driver socketcan --interface can0 SocketCAN on Linux
+Before SocketCAN: sudo ip link set can0 up type can bitrate 250000
+Play in the same terminal, Ctrl+C stops the game.
+If the Mac refuses to start it: xattr -d com.apple.quarantine AgIsoWolfenstein
+On a Mac, PEAK needs the PCBUSB library from www.mac-can.com.
 
 HOW TO PLAY
 Left, Right   turn 30 degrees
@@ -38,13 +47,14 @@ The health bar is green above 80, yellow below that and red below 30.
 A soft key turns yellow while it is pressed.
 A red bar shows which side you were hit from.
 Keyboard: arrows or WASD to move, Space to shoot, while the program's window
-is the active one.
+or terminal is the active one.
 An AUX-N joystick or its buttons work too, if the VT can assign them.
 
 IF IT DOESN'T WORK
-The reason is in the lower part of the window, and in log.txt next to the exe.
+The reason is in the lower part of the window or in the terminal, and in
+log.txt next to the program.
 Send log.txt if you report a problem.
-AgIsoWolfenstein.exe --help lists the options for the command line.
+AgIsoWolfenstein --help lists the options for the command line.
 
 
 MAGYARUL
@@ -63,15 +73,24 @@ Licenc: WTFPL, lásd a LICENSE fájlt.
 CSAK tesztbuszra vagy virtuális buszra való. Traktorra ne kösd rá!
 
 INDÍTÁS
-1. Csomagold ki az egész zipet. A wolf.iop maradjon az exe mellett.
+1. Csomagolj ki mindent. A wolf.iop maradjon a program mellett.
 2. Indíts el egy VT-t ugyanazon a CAN-buszon, például az AgIsoVirtualTerminalt.
-3. Indítsd el az AgIsoWolfenstein.exe-t.
+3. Indítsd el az AgIsoWolfenstein.exe-t. (Linux és Mac: lásd lejjebb.)
 4. Válaszd ki a CAN adaptert, add meg a címét vagy a számát, majd Start.
    Proemion hub: localhost:30006 vagy <IP>:<port>
    PEAK: az első az 1-es. candleLight, Vector és Kvaser: az első a 0-s.
    Ha az adapterhez saját driver kell, azt telepíteni kell.
 5. Ha a játék nem jelenik meg magától, válaszd ki a VT-n.
    Az első feltöltés eltart egy darabig, utána a VT megjegyzi.
+
+LINUX ÉS MAC
+Itt nincs ablak, a játékot terminálból indítsd, a saját mappájából:
+   ./AgIsoWolfenstein --interface <IP>:<port>             Proemion hub
+   ./AgIsoWolfenstein --driver socketcan --interface can0 SocketCAN Linuxon
+SocketCAN előtt: sudo ip link set can0 up type can bitrate 250000
+Ugyanabban a terminálban játszhatsz, a Ctrl+C leállítja a játékot.
+Ha a Mac nem engedi elindítani: xattr -d com.apple.quarantine AgIsoWolfenstein
+Macen a PEAK-hez a PCBUSB könyvtár kell a www.mac-can.com oldalról.
 
 JÁTÉK
 Left, Right   fordulás 30 fokkal
@@ -85,10 +104,11 @@ Az élet sávja 80 fölött zöld, alatta sárga, 30 alatt piros.
 A softkey sárga, amíg nyomva van.
 Piros sáv mutatja, melyik oldalról találtak el.
 Billentyűzet: nyilak vagy WASD a mozgás, szóköz a lövés, amíg a program ablaka
-az aktív.
+vagy terminálja az aktív.
 AUX-N joystickkal vagy annak gombjaival is megy, ha a VT-n hozzájuk lehet rendelni.
 
 HA NEM MŰKÖDIK
-Az ablak alsó részében ott az oka, és az exe melletti log.txt-ben is.
+Az ablak alsó részében vagy a terminálban ott az oka, és a program melletti
+log.txt-ben is.
 Ha hibát jelzel, küldd el a log.txt-t.
-Az AgIsoWolfenstein.exe --help kiírja a parancssori kapcsolókat.
+Az AgIsoWolfenstein --help kiírja a parancssori kapcsolókat.

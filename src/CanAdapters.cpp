@@ -9,6 +9,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <dlfcn.h>
 #endif
 
 const std::vector<CanAdapters::Adapter> &CanAdapters::get_all()
@@ -21,7 +23,7 @@ const std::vector<CanAdapters::Adapter> &CanAdapters::get_all()
 		{ "peak", "PEAK PCAN-USB", "also as pcan, --interface 1 for the first one", "1", "PCANBasic.dll" },
 #endif
 #ifdef ISOBUS_MACCANPCAN_AVAILABLE
-		{ "peak", "PEAK PCAN-USB", "also as pcan, --interface 1 for the first one", "1", nullptr },
+		{ "peak", "PEAK PCAN-USB", "also as pcan, --interface 1 for the first one", "1", "libPCBUSB.dylib" },
 #endif
 #ifdef ISOBUS_SOCKETCAN_AVAILABLE
 		{ "socketcan", "SocketCAN", "--interface can0", "can0", nullptr },
@@ -186,7 +188,10 @@ bool CanAdapters::is_library_missing(const char *library)
 {
 #ifdef _WIN32
 	return (nullptr != library) && (nullptr == LoadLibraryA(library));
+#elif defined(__APPLE__)
+	return (nullptr != library) && (nullptr == dlopen((std::string("@rpath/") + library).c_str(), RTLD_LAZY));
 #else
+	static_cast<void>(library);
 	return false;
 #endif
 }

@@ -3,6 +3,7 @@
 #include "ControlWindow.hpp"
 #include "GameLogger.hpp"
 #include "ObjectIDs.hpp"
+#include "TerminalKeyboard.hpp"
 #include "VTGameClient.hpp"
 
 #include "isobus/hardware_integration/can_hardware_interface.hpp"
@@ -12,6 +13,7 @@
 #include <algorithm>
 #include <chrono>
 #include <csignal>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <thread>
@@ -81,6 +83,8 @@ static void print_help()
 	             "Usage: AgIsoWolfenstein [options]\n"
 #ifdef _WIN32
 	             "Without options it opens a window to choose the adapter and to start the game.\n"
+#else
+	             "Play with the arrows or WASD and Space in the terminal, stop with Ctrl+C.\n"
 #endif
 	             "\n"
 	             "  -d, --driver <name>       CAN adapter, proemion if not given\n"
@@ -105,10 +109,9 @@ static bool is_running(const Options &options)
 	return running;
 }
 
-#ifdef _WIN32
-static void press_keys(VTGameClient &gameClient)
+static void press_keys(VTGameClient &gameClient, const std::string &keys)
 {
-	for (const char key : ControlWindow::read_keys())
+	for (const char key : keys)
 	{
 		const bool isPressed = (key >= 'A') && (key <= 'Z');
 
@@ -138,7 +141,6 @@ static void press_keys(VTGameClient &gameClient)
 		}
 	}
 }
-#endif
 
 int main(int argc, char **argv)
 {
@@ -155,6 +157,13 @@ int main(int argc, char **argv)
 		return options.isValid ? 0 : 1;
 	}
 	std::signal(SIGINT, signal_handler);
+	std::signal(SIGTERM, signal_handler);
+#ifndef _WIN32
+	std::signal(SIGHUP, signal_handler);
+	// The object pool is next to the program. A Mac starts it in the home folder.
+	std::error_code error;
+	std::filesystem::current_path(std::filesystem::path(argv[0]).parent_path(), error);
+#endif
 
 	auto pool = isobus::IOPFileInterface::read_iop_file("wolf.iop");
 	if (pool.empty())
@@ -209,6 +218,9 @@ int main(int argc, char **argv)
 	VTGameClient gameClient(vt, partnerVT);
 	vt->initialize(true);
 
+#ifndef _WIN32
+	TerminalKeyboard keyboard;
+#endif
 	auto lastUpdate = std::chrono::steady_clock::now();
 	while (is_running(options))
 	{
@@ -218,8 +230,10 @@ int main(int argc, char **argv)
 #ifdef _WIN32
 		if (options.stopWithWindow)
 		{
-			press_keys(gameClient);
+			press_keys(gameClient, ControlWindow::read_keys());
 		}
+#else
+		press_keys(gameClient, keyboard.read_keys(static_cast<std::uint32_t>(elapsed.count())));
 #endif
 		gameClient.update(static_cast<std::uint32_t>(elapsed.count()));
 	}
