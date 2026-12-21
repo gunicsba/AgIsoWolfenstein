@@ -62,6 +62,7 @@ jobs:
           mkdir "$name"
           cp build/AgIsoWolfenstein build/wolf.iop release/readme.txt LICENSE "$name"
           "$name/AgIsoWolfenstein" --help
+          if [ "$RUNNER_OS" = macOS ]; then otool -L "$name/AgIsoWolfenstein"; lipo -info "$name/AgIsoWolfenstein"; codesign -v "$name/AgIsoWolfenstein"; else ldd "$name/AgIsoWolfenstein"; fi
           tar -czf "$name.tar.gz" "$name"
       - uses: actions/upload-artifact@v7
         with:

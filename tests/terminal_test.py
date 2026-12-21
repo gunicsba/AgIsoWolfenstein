@@ -46,7 +46,13 @@ def drain():
 
 threading.Thread(target=accept, daemon=True).start()
 master, slave = pty.openpty()
-before = termios.tcgetattr(slave)
+# macOS takes the terminal away when its first process ends, so a shell compares the settings
+SHELL = """trap : INT
+before=$(stty -g)
+"$0" "$@"
+code=$?
+[ "$before" = "$(stty -g)" ] || exit 100
+exit $code"""
 
 
 def take_terminal():
@@ -55,7 +61,7 @@ def take_terminal():
     fcntl.ioctl(0, termios.TIOCSCTTY, 0)
 
 
-game = subprocess.Popen([program, "--interface", "127.0.0.1:%d" % hub.getsockname()[1]],
+game = subprocess.Popen(["/bin/sh", "-c", SHELL, program, "--interface", "127.0.0.1:%d" % hub.getsockname()[1]],
                         stdin=slave, stdout=slave, stderr=slave, cwd="/", preexec_fn=take_terminal)
 threading.Thread(target=drain, daemon=True).start()
 time.sleep(5)
@@ -68,8 +74,7 @@ for _ in range(10):  # Held, so it is one press
     time.sleep(0.04)
 time.sleep(0.4)
 os.write(master, b"\x03")
-assert game.wait(10) == 0, "exit code %s" % game.returncode
-assert termios.tcgetattr(slave) == before, "the terminal has other settings now"
+assert game.wait(10) == 0, "exit code %s, 100 is for changed terminal settings" % game.returncode
 assert connections, "the game didn't connect"
 
 with open(os.path.join(os.path.dirname(program), "log.txt")) as log:
