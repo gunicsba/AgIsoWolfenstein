@@ -51,10 +51,11 @@ threading.Thread(target=accept, daemon=True).start()
 master, slave = pty.openpty()
 # macOS takes the terminal away when its first process ends, so a shell compares the settings
 SHELL = """trap : INT
-before=$(stty -g)
+settings() { stty -g | sed s/lflag=20000/lflag=/; }  # Without PENDIN, which macOS sets by itself
+before=$(settings)
 "$0" "$@"
 code=$?
-after=$(stty -g)
+after=$(settings)
 [ "$before" = "$after" ] || { echo "before $before after $after"; exit 100; }
 exit $code"""
 
