@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <iostream>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,16 @@ static void test_rules()
 	const auto scarecrows = game.get_view();
 	game.set_theme(Game::Theme::Snowballs);
 	check(scarecrows != game.get_view(), "the theme changes the enemies");
+
+	std::set<std::vector<std::uint16_t>> technicians;
+	game.set_theme(Game::Theme::Wrenches);
+	for (int i = 0; i < 200; i++)
+	{
+		game.act(Game::Action::NewGame);
+		game.place_player(3, 1, 9); // Looks at the enemy
+		technicians.insert(game.get_view());
+	}
+	check(NUMBER_OF_OVERALLS == static_cast<int>(technicians.size()), "the technicians come in every colour");
 
 	game.act(Game::Action::NewGame);
 	check((1 == game.get_enemies_alive()) && (100 == game.get_health()) && (3 == game.get_y()), "new game resets");

@@ -30,7 +30,7 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 
 - Az AgIsoStack++ kliens minden parancs után megvárja a VT válaszát, ezért az oda-vissza utak száma számít, nem a sávszélesség.
 - Az AgIsoVirtualTerminal minden változásnál újraépíti a képernyőt, a rejtett objektumokkal együtt. Ezért vannak Object Pointerek a sok rejtett Container helyett.
-- A pool kb. 685 kB. Az első feltöltés ezért hosszabb, utána a VT a mentett változatot tölti be.
+- A pool kb. 825 kB. Az első feltöltés ezért hosszabb, utána a VT a mentett változatot tölti be.
 
 ## Falak és képek
 
@@ -50,7 +50,7 @@ Wolfenstein 3D jellegű játék, amelyet egy ISOBUS ECU futtat. A bemenet AUX-N 
 
 ## Témák
 
-- Három téma van: madárijesztők puskával, zöld szőrmók hógolyóval, vagy a szervizes villáskulccsal. A Mode gomb vált, a választást a `theme.txt` őrzi.
+- Három téma van: madárijesztők puskával, zöld szőrmók hógolyóval, vagy a szervizes villáskulccsal. A szervizesek overallja véletlenszerűen zöld, kék, piros, sárga, fekete vagy fehér. A Mode gomb vált, a választást a `theme.txt` őrzi.
 - Minden ellenségrajz után közvetlenül a másik téma rajza következik, ezért a váltás csak eggyel nagyobb azonosító.
 - A hátteret, a fegyvert és a lövést egy-egy Object Pointer váltja. A hógolyó három képben repül el.
 

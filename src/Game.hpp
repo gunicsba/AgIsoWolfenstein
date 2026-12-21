@@ -91,6 +91,7 @@ private:
 		int y;
 		int health;
 		std::uint32_t aimTime_ms;
+		int colour; ///< Of the overalls of a technician
 	};
 
 	/// @brief Food refills the ammunition, a drink the health
@@ -118,6 +119,8 @@ private:
 
 	std::vector<std::uint16_t> get_phase_view(int phase) const;
 	void restart();
+	/// @brief Gives the technicians different colours in a random order
+	void choose_colours();
 	void move(int sign);
 	bool enter(int x, int y) const;
 	void pick_up();

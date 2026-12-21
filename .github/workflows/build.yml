@@ -23,7 +23,7 @@ jobs:
         run: |
           $name = "AgIsoWolfenstein-$env:GITHUB_REF_NAME-windows-x64".Replace("/", "-")
           New-Item -ItemType Directory $name | Out-Null
-          Copy-Item build/Release/AgIsoWolfenstein.exe, build/Release/wolf.iop, README.md, LICENSE $name
+          Copy-Item build/Release/AgIsoWolfenstein.exe, build/Release/wolf.iop, release/readme.txt, LICENSE $name
           & "$name/AgIsoWolfenstein.exe" --help
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Compress-Archive $name "$name.zip"

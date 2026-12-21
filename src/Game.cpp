@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <random>
 
 static constexpr std::array<int, 4> STEP_X = { 0, 1, 0, -1 };
 static constexpr std::array<int, 4> STEP_Y = { -1, 0, 1, 0 };
@@ -62,7 +63,7 @@ void Game::restart()
 		{
 			if ('E' == map[y][x])
 			{
-				enemies.push_back({ x, y, ENEMY_HEALTH, 0 });
+				enemies.push_back({ x, y, ENEMY_HEALTH, 0, 0 });
 			}
 			else if (('F' == map[y][x]) || ('D' == map[y][x]))
 			{
@@ -74,6 +75,21 @@ void Game::restart()
 				playerY = y;
 			}
 		}
+	}
+	choose_colours();
+}
+
+void Game::choose_colours()
+{
+	std::vector<int> colours;
+	for (std::size_t i = 0; i < std::max<std::size_t>(enemies.size(), NUMBER_OF_OVERALLS); i++)
+	{
+		colours.push_back(static_cast<int>(i) % NUMBER_OF_OVERALLS);
+	}
+	std::shuffle(colours.begin(), colours.end(), std::mt19937(std::random_device()()));
+	for (std::size_t i = 0; i < enemies.size(); i++)
+	{
+		enemies[i].colour = colours[i];
 	}
 }
 
@@ -315,7 +331,9 @@ std::vector<std::uint16_t> Game::get_phase_view(int phase) const
 		{
 			if (is_drawn(slot.kind, x, y))
 			{
-				view.push_back(static_cast<std::uint16_t>(slot.objectID + static_cast<int>(theme)));
+				const Enemy *enemy = find_enemy(x, y);
+				const bool isTechnician = (Theme::Wrenches == theme) && ((SlotKind::Enemy == slot.kind) || (SlotKind::DeadEnemy == slot.kind));
+				view.push_back(static_cast<std::uint16_t>(slot.objectID + static_cast<int>(theme) + (isTechnician ? enemy->colour : 0)));
 			}
 		}
 		else

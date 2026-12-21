@@ -60,7 +60,7 @@ def cube(r, g, b):
 class Pool:
     def __init__(self, theme):
         self.objects = {}
-        self.next_id = 20000
+        self.next_id = 25000
         self.styles = {}
         self.shared = {}
         self.drawings = 0
@@ -263,23 +263,33 @@ def wrench(x, y, length, degrees):
             for points, colour in ((end + [(-u, -v) for u, v in end], cube(4, 4, 4)), (box(-.012, -.24, .012, .24), cube(2, 2, 2)))]
 
 
-def technician(dead):
-    """In red overalls, with a laptop that shows an error."""
-    overall, stripe, skin, black = cube(4, 0, 0), cube(5, 5, 0), cube(5, 4, 3), 0
-    case, screen, warning = cube(1, 1, 1), cube(3, 5, 5), cube(5, 2, 0)
+# The overalls of the technicians and the stripes on them: green, blue, red, yellow, black, white
+OVERALLS = ((cube(0, 3, 0), cube(5, 5, 0)), (cube(0, 3, 5), cube(5, 5, 0)), (cube(4, 0, 0), cube(5, 5, 0)),
+            (cube(5, 5, 0), cube(2, 2, 2)), (0, cube(5, 5, 0)), (1, cube(5, 2, 0)))
+
+
+def technician(dead, overall, stripe):
+    """In overalls, with a laptop that shows an error. Returns what has the colour of the overalls, and the rest."""
+    skin, black, case, screen, warning = cube(5, 4, 3), 0, cube(1, 1, 1), cube(3, 5, 5), cube(5, 2, 0)
     if dead:
-        return [(box(-.6, .84, -.48, .98), black), (box(-.5, .84, -.1, .96), overall), (box(-.14, .78, .22, .97), overall),
-                (box(.02, .78, .08, .97), stripe), (disc(.33, .87, .11), skin), (box(.4, .76, .5, .97), overall),
-                ([(-.36, .84), (-.3, .6), (.02, .6), (-.04, .84)], case), ([(-.31, .81), (-.27, .63), (-.03, .63), (-.07, .81)], screen)]
-    return [(box(-.25, .9, -.03, 1), black), (box(.03, .9, .25, 1), black),
-            (box(-.22, .3, -.03, .91), overall), (box(.03, .3, .22, .91), overall), (box(-.22, .7, -.03, .76), stripe),
-            (box(.03, .7, .22, .76), stripe), (box(-.26, -.24, .26, .36), overall), (box(-.4, -.22, -.26, .12), overall),
-            (box(.26, -.22, .4, .12), overall), (box(-.26, .27, .26, .33), stripe),
-            (box(-.28, -.14, .28, .22), case), (box(-.24, -.1, .24, .18), screen), ([(0, -.07), (.13, .15), (-.13, .15)], warning),
-            (box(-.015, 0, .015, .08), 1), (box(-.015, .1, .015, .13), 1),
-            (box(-.38, .04, -.26, .16), skin), (box(.26, .04, .38, .16), skin),
-            (disc(0, -.42, .19), skin), (box(-.2, -.68, .2, -.52), overall), (box(-.26, -.54, .26, -.49), case),
-            (box(-.1, -.46, -.05, -.4), black), (box(.05, -.46, .1, -.4), black), (box(-.11, -.34, .11, -.3), cube(2, 1, 0))]
+        return ([(box(-.5, .84, -.1, .96), overall), (box(-.14, .78, .22, .97), overall), (box(.4, .76, .5, .97), overall),
+                 (box(.02, .78, .08, .97), stripe)],
+                [(box(-.6, .84, -.48, .98), black), (disc(.32, .87, .1), skin),
+                 ([(-.36, .84), (-.3, .6), (.02, .6), (-.04, .84)], case), ([(-.31, .81), (-.27, .63), (-.03, .63), (-.07, .81)], screen)])
+    return ([(box(-.22, .3, -.03, .91), overall), (box(.03, .3, .22, .91), overall), (box(-.26, -.24, .26, .36), overall),
+             (box(-.4, -.22, -.26, .12), overall), (box(.26, -.22, .4, .12), overall), (box(-.2, -.68, .2, -.52), overall),
+             (box(-.22, .7, -.03, .76), stripe), (box(.03, .7, .22, .76), stripe), (box(-.26, .27, .26, .33), stripe)],
+            [(box(-.25, .9, -.03, 1), black), (box(.03, .9, .25, 1), black),
+             (box(-.28, -.14, .28, .22), case), (box(-.24, -.1, .24, .18), screen), ([(0, -.07), (.13, .15), (-.13, .15)], warning),
+             (box(-.015, 0, .015, .08), 1), (box(-.015, .1, .015, .13), 1),
+             (box(-.38, .04, -.26, .16), skin), (box(.26, .04, .38, .16), skin),
+             ([(-.19, -.52), (.19, -.52), (.19, -.34), (.08, -.23), (-.08, -.23), (-.19, -.34)], skin),
+             (box(-.26, -.54, .26, -.49), case), (box(-.1, -.46, -.05, -.4), black), (box(.05, -.46, .1, -.4), black),
+             (box(-.11, -.34, .11, -.3), cube(2, 1, 0))])
+
+
+def technicians(dead):
+    return [technician(dead, *colours) for colours in OVERALLS]
 
 
 def scarecrow(dead):
@@ -323,7 +333,7 @@ def add_drawing(pool, polygons):
 
 
 def sprites():
-    """What stands in the cells, one shape for each theme."""
+    """What stands in the cells, one shape for each theme. The last one has an enemy for each colour."""
     glass, foam, brown, wrapper = cube(3, 4, 5), 1, cube(2, 1, 0), cube(4, 0, 1)
     chocolate = [(box(-.34, .62, .34, .98), wrapper), (box(-.34, .56, .34, .8), brown)]
     chocolate += [(box(x, .6, x + .13, .76), cube(3, 1, 0)) for x in (-.3, -.13, .04, .2)]
@@ -336,7 +346,7 @@ def sprites():
                (box(-.38, .64, .38, .98), cube(5, 1, 0)), (box(-.38, .74, .38, .78), cube(2, 0, 0)), (box(-.06, .7, .06, .84), cube(4, 4, 4))]
     coffee = [(box(.14, .62, .36, .88), cube(4, 4, 4)), (box(.16, .69, .28, .81), brown), (box(-.24, .54, .2, .98), 1),
               (box(-.2, .54, .16, .61), brown), (box(-.24, .74, .2, .82), cube(0, 3, 0))]
-    return {"Enemy": (scarecrow(False), grump(False), technician(False)), "DeadEnemy": (scarecrow(True), grump(True), technician(True)),
+    return {"Enemy": (scarecrow(False), grump(False), *technicians(False)), "DeadEnemy": (scarecrow(True), grump(True), *technicians(True)),
             "Food": (chocolate, cookie, toolbox), "Drink": (beer, milk, coffee)}
 
 
@@ -350,14 +360,24 @@ def add_sprites(pool, kind, shapes, across, far):
         return None
     w, h = round(cell_w * 0.8), round(cell_h)
     first = DRAWING_BASE + pool.drawings
-    for theme, shape in enumerate(shapes):
-        if (kind, theme, size) not in pool.sprites:
-            object_id = pool.new_id()
-            pool.sprites[kind, theme, size] = object_id
-            pool.container(object_id, w, h, 0, [pool.polygon([(w / 2 + x * cell_w / 2, h / 2 + y * cell_h / 2) for x, y in quad], colour, False)
-                                                for quad, colour in shape])
-        pool.container(first + theme, VIEW_W, VIEW_H, 0,
-                       [(pool.sprites[kind, theme, size], round(middle - w / 2), round(CY - h / 2))])
+
+    def add_shape(shape, children):
+        object_id = pool.new_id()
+        pool.container(object_id, w, h, 0, [pool.polygon([(w / 2 + x * cell_w / 2, h / 2 + y * cell_h / 2) for x, y in quad], colour, False)
+                                            for quad, colour in shape] + children)
+        return object_id
+
+    for i, shape in enumerate(shapes):
+        if (kind, i, size) not in pool.sprites:
+            common = []
+            if isinstance(shape, tuple):  # The second part is the same for all the technicians
+                shape, rest = shape
+                if (kind, "common", size) not in pool.sprites:
+                    pool.sprites[kind, "common", size] = add_shape(rest, [])
+                common = [(pool.sprites[kind, "common", size], 0, 0)]
+            pool.sprites[kind, i, size] = add_shape(shape, common)
+        pool.container(first + i, VIEW_W, VIEW_H, 0,
+                       [(pool.sprites[kind, i, size], round(middle - w / 2), round(CY - h / 2))])
     pool.drawings += len(shapes)
     return first, left, right
 
@@ -584,6 +604,7 @@ def write_header(phases):
               f"constexpr int FIRST_PHASE[] = {{ {', '.join(str(PHASES.index((step, 0, i * DIRECTION_DEGREES))) for i, step in enumerate(STEPS))} }};",
               f"constexpr int STEP_VIEWS[] = {{ {', '.join(str(sum(p[0] == step and p[1] > 0 for p in PHASES)) for step in STEPS)} }};",
               f"constexpr int LEAST_KEY_ROWS = {len(KEY_ROWS)};", f"constexpr int MOST_KEY_ROWS = {MOST_KEY_ROWS};",
+              f"constexpr int NUMBER_OF_OVERALLS = {len(OVERALLS)};",
               f"constexpr int START_ENEMIES = {START_ENEMIES};", f"constexpr int MAX_AMMO = {MAX_AMMO};",
               f"constexpr int NUMBER_OF_PICTURES = {len(pictures())};",
               f"constexpr int START_AMMO = {START_AMMO};", f"constexpr int DATA_MASK_SIZE = {MASK};",

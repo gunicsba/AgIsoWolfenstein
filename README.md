@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/gunicsba/AgIsoWolfenstein/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/gunicsba/AgIsoWolfenstein/actions/workflows/build.yml)
 
-A small Wolfenstein-style shooter that runs as an ISOBUS ECU and is drawn by a Virtual Terminal. The enemies are scarecrows to shoot at, a green grump to throw snowballs at, or the service technician to throw a big wrench at. The Mode key switches between them, and the choice is kept in `theme.txt`.
+A small Wolfenstein-style shooter that runs as an ISOBUS ECU and is drawn by a Virtual Terminal. The enemies are scarecrows to shoot at, a green grump to throw snowballs at, or service technicians in overalls of every colour to throw a big wrench at. The Mode key switches between them, and the choice is kept in `theme.txt`.
 
 There are twelve directions, 30° apart. In the slanted ones you step like a knight in chess, or one cell if a wall is in the way. A shot hits the nearest enemy near the middle of the view. Food and drinks are left for later while you have more than 90 of what they give. The clock starts with your first move and stops when the game ends.
 
@@ -12,7 +12,7 @@ Food refills the ammunition and drinks the health: chocolate and beer, cookies a
 ![The green grump in the snow](docs/screenshot_snow.png)
 ![The service technician in the workshop](docs/screenshot_wrench.png)
 
-The ECU keeps the game state and decides which walls are visible. The VT holds a drawing of every wall and enemy as seen from every relative place, and the ECU only points it to the ones in the view, so no picture crosses the bus during the game. The object pool is about 685 kB. It is uploaded once, and the VT stores it.
+The ECU keeps the game state and decides which walls are visible. The VT holds a drawing of every wall and enemy as seen from every relative place, and the ECU only points it to the ones in the view, so no picture crosses the bus during the game. The object pool is about 825 kB. It is uploaded once, and the VT stores it.
 
 > For a test bus or a virtual bus only. Don't connect it to a tractor.
 
@@ -80,6 +80,7 @@ AUX-N needs a VT with an assignment screen. The soft keys always work.
 | `pool/make_pool.py` | Generates `pool/wolf.iop` and `src/ObjectIDs.hpp`. Run it after changing the graphics |
 | `src/Game.cpp` | Map, rules and visibility, without ISOBUS |
 | `src/SceneRenderer.cpp` | Prepares each view in a hidden frame and swaps the frames |
+| `release/readme.txt` | The instructions in the released zip |
 | `src/ControlWindow.cpp` | The window on Windows. It runs the game as a second process |
 | `src/VTGameClient.cpp` | VT input to actions, game state to VT commands |
 | `tests/game_test.cpp` | Tests the rules and that every view fits in a frame |
